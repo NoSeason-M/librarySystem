@@ -66,17 +66,22 @@ function handleClick(e: MouseEvent) {
 
 /* Primary */
 .app-btn--primary {
-  background: var(--accent, #4A9FD8);
+  background: var(--accent, #6366F1);
   color: var(--text-inverse, #FFFFFF);
   font-weight: 600;
+  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.28);
+}
+.app-btn--primary:hover:not(:disabled) {
+  background: var(--accent-deep, #4F46E5);
+  opacity: 1;
 }
 
 /* Secondary */
 .app-btn--secondary {
   background: var(--bg-primary, #FFFFFF);
-  color: var(--text-secondary, #666666);
+  color: var(--text-secondary, #5A6478);
   font-weight: 500;
-  border: 1.5px solid var(--border, #E5E7EB);
+  border: 1.5px solid var(--border, #E0E4EE);
 }
 
 /* Danger */
@@ -89,11 +94,11 @@ function handleClick(e: MouseEvent) {
 /* Ghost */
 .app-btn--ghost {
   background: transparent;
-  color: var(--accent, #4A9FD8);
+  color: var(--accent, #6366F1);
   font-weight: 500;
 }
 .app-btn--ghost:hover:not(:disabled) {
-  background: var(--accent-light, #E8F4FD);
+  background: var(--accent-light, #E0E7FF);
 }
 
 /* Icon */
@@ -113,5 +118,4 @@ function handleClick(e: MouseEvent) {
 }
 @keyframes app-btn-spin {
   to { transform: rotate(360deg); }
-}
-</style>
+}</style>

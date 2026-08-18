@@ -38,6 +38,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/auth/register").permitAll()
                 .requestMatchers("/api/auth/refresh").permitAll()
                 .requestMatchers("/api/auth/captcha").permitAll()
+                .requestMatchers("/api/system/config/public").permitAll()
                 // Knife4j / Swagger
                 .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**", "/doc.html").permitAll()
                 // Everything else requires authentication

@@ -33,7 +33,7 @@ const emit = defineEmits<{
   align-items: center;
   gap: 12px;
   padding: 10px 16px;
-  border-radius: 10px;
+  border-radius: var(--button-radius, 999px);
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
   user-select: none;
@@ -41,13 +41,13 @@ const emit = defineEmits<{
 }
 
 .app-nav-item:hover:not(.app-nav-item--active) {
-  background: color-mix(in srgb, var(--accent, #4A9FD8) 8%, transparent);
+  background: color-mix(in srgb, var(--accent, #6366F1) 8%, transparent);
 }
 
 .app-nav-item__icon {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 18px;
-  color: var(--text-secondary, #666666);
+  color: var(--text-secondary, #5A6478);
   width: 20px;
   text-align: center;
   line-height: 1;
@@ -56,13 +56,13 @@ const emit = defineEmits<{
 .app-nav-item__label {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 14px;
-  color: var(--text-secondary, #666666);
+  color: var(--text-secondary, #5A6478);
   font-weight: 400;
 }
 
 /* Active state */
 .app-nav-item--active {
-  background: var(--accent, #4A9FD8);
+  background: var(--accent, #6366F1);
 }
 .app-nav-item--active .app-nav-item__icon {
   color: var(--text-inverse, #FFFFFF);
@@ -70,5 +70,4 @@ const emit = defineEmits<{
 .app-nav-item--active .app-nav-item__label {
   color: var(--text-inverse, #FFFFFF);
   font-weight: 600;
-}
-</style>
+}</style>

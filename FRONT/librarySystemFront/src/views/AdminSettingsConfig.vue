@@ -4,16 +4,6 @@ import { useRouter } from 'vue-router'
 import { listConfigs, updateConfig } from '../api/system'
 
 const router = useRouter()
-const adminNav = [
-  { icon: '📊', label: 'Dashboard' }, { icon: '📖', label: 'Borrow/Return' }, { icon: '📚', label: 'Books' },
-  { icon: '👥', label: 'Readers' }, { icon: '📈', label: 'Statistics' }, { icon: '💰', label: 'Fines' },
-  { icon: '⚙️', label: 'Settings' },
-]
-function navigateTo(l: string) {
-  if (l === 'Dashboard') router.push('/admin'); else if (l === 'Books') router.push('/admin/books')
-  else if (l === 'Readers') router.push('/admin/readers'); else if (l === 'Statistics') router.push('/admin/statistics')
-  else if (l === 'Settings') router.push('/admin/settings')
-}
 function goBack() { router.push('/admin/settings') }
 
 const configs = ref<any[]>([])
@@ -75,7 +65,7 @@ onMounted(() => { loadConfigs() })
 <template>
   <div class="settings-page">
     <main class="main">
-      <header class="header"><div class="header-left"><button class="btn-back" @click="goBack">←</button><h1 class="header__title">系统参数</h1></div></header>
+      <header class="header"><div class="header-left"><button class="btn-back" @click="goBack">←</button></div></header>
       <div v-if="loading" class="table-empty">加载中...</div>
       <div v-for="group in configGroups" :key="group.name" class="config-group">
         <h2 class="group-title">{{ group.name }}</h2>
@@ -99,33 +89,23 @@ onMounted(() => { loadConfigs() })
 </template>
 
 <style scoped>
-.settings-page { display: flex; min-height: 100vh; background: var(--bg-secondary,#F7F8FA); }
-.sidebar { width: 240px; background: var(--bg-inverse,#0A0A0A); display: flex; flex-direction: column; flex-shrink: 0; }
-.sidebar__logo { display: flex; align-items: center; gap: 10px; padding: 20px; font-size: 22px; color: var(--text-inverse,#FFF); }
-.sidebar__logo-text { font-family: var(--font-sans,Inter); font-size: 18px; font-weight: 700; }
-.sidebar__nav { flex: 1; padding: 12px; display: flex; flex-direction: column; gap: 4px; }
-.sidebar__item { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 10px; cursor: pointer; font-family: var(--font-sans,Inter); font-size: 13px; color: var(--text-muted,#888); transition: background 0.15s; }
-.sidebar__item:hover { background: rgba(255,255,255,0.05); }
-.sidebar__item-icon { font-size: 16px; width: 20px; text-align: center; }
-.sidebar__bottom { display: flex; align-items: center; gap: 10px; padding: 16px 20px; border-top: 1px solid rgba(255,255,255,0.08); font-family: var(--font-sans,Inter); font-size: 12px; color: var(--text-inverse,#FFF); }
-.sidebar__avatar { width: 32px; height: 32px; border-radius: 999px; background: var(--accent-light,#E8F4FD); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: var(--accent,#4A9FD8); flex-shrink: 0; }
+.settings-page { display: flex; min-height: 100vh; background: var(--bg-page,#F3F5FA); }
 .main { flex: 1; padding: 32px 40px; display: flex; flex-direction: column; gap: 20px; overflow-y: auto; }
 .header { display: flex; justify-content: space-between; align-items: center; }
 .header-left { display: flex; align-items: center; gap: 12px; }
-.btn-back { width: 36px; height: 36px; border-radius: 10px; background: var(--bg-primary,#FFF); border: 1px solid var(--border,#E5E7EB); cursor: pointer; font-size: 16px; display: flex; align-items: center; justify-content: center; color: var(--text-secondary,#666); }
-.header__title { font-family: var(--font-sans,Inter); font-size: 24px; font-weight: 700; color: var(--text-primary,#1A1A1A); margin: 0; }
-.table-empty { padding: 40px; text-align: center; color: var(--text-muted,#888); font-size: 13px; }
+.btn-back { width: 36px; height: 36px; border-radius: var(--button-radius,999px); background: var(--bg-primary,#FFF); border: 1px solid var(--border,#E0E4EE); cursor: pointer; font-size: 16px; display: flex; align-items: center; justify-content: center; color: var(--text-secondary,#5A6478); }
+.header__title { font-family: var(--font-sans,Inter); font-size: 24px; font-weight: 700; color: var(--text-primary,#1A1F36); margin: 0; }
+.table-empty { padding: 40px; text-align: center; color: var(--text-muted,#8A93A6); font-size: 13px; }
 .config-group { display: flex; flex-direction: column; gap: 8px; }
-.group-title { font-family: var(--font-sans,Inter); font-size: 14px; font-weight: 600; color: var(--text-primary,#1A1A1A); margin: 0; padding: 8px 0 0; }
-.table { background: var(--bg-primary,#FFF); border-radius: var(--card-radius,16px); border: 1px solid var(--border,#E5E7EB); display: flex; flex-direction: column; overflow: hidden; }
-.table-row { display: flex; align-items: center; padding: 12px 20px; min-height: 48px; border-top: 0.5px solid var(--border,#E5E7EB); }
-.config-key { width: 240px; font-family: var(--font-mono,'Geist Mono',monospace); font-size: 11px; color: var(--text-secondary,#666); flex-shrink: 0; }
-.config-value { flex: 1; font-family: var(--font-sans,Inter); font-size: 13px; color: var(--text-primary,#1A1A1A); }
+.group-title { font-family: var(--font-sans,Inter); font-size: 14px; font-weight: 600; color: var(--text-primary,#1A1F36); margin: 0; padding: 8px 0 0; }
+.table { background: linear-gradient(180deg, var(--card-bg-top, #E2E5EC) 0%, var(--card-bg-bottom, #EDEFF5) 100%); border-radius: var(--card-radius,16px); border: 1px solid var(--card-border, #F7FAFF); box-shadow: none; display: flex; flex-direction: column; overflow: hidden; }
+.table-row { display: flex; align-items: center; padding: 12px 20px; min-height: 48px; border-top: 0.5px solid var(--border,#E0E4EE); }
+.config-key { width: 240px; font-family: var(--font-mono,'Geist Mono',monospace); font-size: 11px; color: var(--text-secondary,#5A6478); flex-shrink: 0; }
+.config-value { flex: 1; font-family: var(--font-sans,Inter); font-size: 13px; color: var(--text-primary,#1A1F36); }
 .config-edit-row { flex: 1; display: flex; }
 .config-actions { display: flex; gap: 6px; margin-left: 16px; }
-.input-box { width: 100%; padding: 8px 12px; border-radius: 8px; background: var(--bg-secondary,#F7F8FA); border: 1.5px solid var(--accent,#4A9FD8); }
-.input-box input { width: 100%; background: transparent; border: none; outline: none; font-family: var(--font-sans,Inter); font-size: 13px; color: var(--text-primary,#1A1A1A); }
-.btn-sm { padding: 5px 10px; border-radius: 6px; border: none; cursor: pointer; font-family: var(--font-sans,Inter); font-size: 10px; font-weight: 500; }
-.btn-sm--edit { background: var(--accent-light,#E8F4FD); color: var(--accent,#4A9FD8); }
-.btn-sm--del { background: rgba(248,113,113,0.1); color: var(--danger,#F87171); }
-</style>
+.input-box { width: 100%; padding: 8px 12px; border-radius: 8px; background: var(--bg-secondary,#F3F5FA); border: 1.5px solid var(--accent,#6366F1); }
+.input-box input { width: 100%; background: transparent; border: none; outline: none; font-family: var(--font-sans,Inter); font-size: 13px; color: var(--text-primary,#1A1F36); }
+.btn-sm { padding: 5px 10px; border-radius: var(--button-radius,999px); border: none; cursor: pointer; font-family: var(--font-sans,Inter); font-size: 10px; font-weight: 500; }
+.btn-sm--edit { background: var(--accent-light,#E0E7FF); color: var(--accent,#6366F1); }
+.btn-sm--del { background: rgba(248,113,113,0.1); color: var(--danger,#F87171); }</style>

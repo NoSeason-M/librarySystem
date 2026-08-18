@@ -129,7 +129,11 @@ public class ReservationController {
     // ==================== 6.3 当前预约列表 ====================
 
     @GetMapping("/current")
+    @Transactional
     public Result<List<Map<String, Object>>> current(@RequestParam String readerNo) {
+        // 读取前即时清理已过期的待取书预约（与每日定时任务互补，避免白天也显示过期预约）
+        expireOverdueReady();
+
         Reader reader = readerMapper.selectOne(new LambdaQueryWrapper<Reader>().eq(Reader::getReaderNo, readerNo));
         if (reader == null) return Result.success(List.of());
 
@@ -229,7 +233,11 @@ public class ReservationController {
 
     @GetMapping("/admin/list")
     @PreAuthorize("hasAnyRole('ROLE_ADMIN', 'ROLE_LIBRARIAN')")
+    @Transactional
     public Result<List<Map<String, Object>>> adminList(@RequestParam(required = false) String status) {
+        // 读取前即时清理已过期的待取书预约
+        expireOverdueReady();
+
         var qw = new LambdaQueryWrapper<Reservation>().orderByDesc(Reservation::getReserveDate);
         if (status != null && !status.isEmpty()) {
             qw.eq(Reservation::getStatus, status);
@@ -270,6 +278,37 @@ public class ReservationController {
     private String getConfig(String key) {
         SysConfig c = configMapper.selectOne(new LambdaQueryWrapper<SysConfig>().eq(SysConfig::getConfigKey, key));
         return c != null ? c.getConfigValue() : null;
+    }
+
+    /**
+     * 即时过期处理：待取书（ready）预约超过 expireDate → 置为 expired，
+     * 释放占用副本（reserved → in）并恢复可借数量，发送过期通知。
+     * 与 ScheduledTaskService 每日定时任务互补，保证读取时即自动从"待取书"移除。
+     */
+    private void expireOverdueReady() {
+        List<Reservation> overdue = reservationMapper.selectList(
+                new LambdaQueryWrapper<Reservation>()
+                        .eq(Reservation::getStatus, "ready")
+                        .isNotNull(Reservation::getExpireDate)
+                        .lt(Reservation::getExpireDate, LocalDateTime.now()));
+        if (overdue.isEmpty()) return;
+        for (Reservation r : overdue) {
+            r.setStatus("expired");
+            reservationMapper.updateById(r);
+            if (r.getBookCopyId() != null) {
+                BookCopy copy = bookCopyMapper.selectById(r.getBookCopyId());
+                if (copy != null) {
+                    copy.setStatus("in");
+                    bookCopyMapper.updateById(copy);
+                    BookInfo bi = bookInfoMapper.selectById(r.getBookInfoId());
+                    if (bi != null) {
+                        bi.setAvailableCopies(bi.getAvailableCopies() != null ? bi.getAvailableCopies() + 1 : 1);
+                        bookInfoMapper.updateById(bi);
+                    }
+                }
+            }
+            notifyReader(r.getReaderId(), "预约已过期", "您预约的图书已超过取书时限，预约已过期，图书已释放。", "cancel", r.getId());
+        }
     }
 
     private void notifyReader(Long readerId, String title, String content, String type, Long relatedId) {

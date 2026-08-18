@@ -55,8 +55,14 @@ temp/
 # Server local temp files
 Server/librarySystemServer/target/
 Server/librarySystemServer/*.log
+# 仅根目录的开发辅助脚本（不影响 Server/FRONT 内可能的 scripts）
+/scripts/
 
 # ===== Development docs (not for GitHub) =====
 todo.md
-
 problem.md
+
+# ===== 毕业设计参考文档（不提交） =====
+毕设/
+毕业设计报告_初稿.docx
+毕业设计报告_初稿.md

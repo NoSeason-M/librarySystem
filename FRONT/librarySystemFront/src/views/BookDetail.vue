@@ -7,6 +7,7 @@ import { createReservation } from '../api/borrow'
 import { checkFavorite, addFavorite, removeFavorite } from '../api/favorites'
 import NotifBell from '../components/NotifBell.vue'
 import AppLogo from '../components/AppLogo.vue'
+import UserMenu from '../components/UserMenu.vue'
 
 const isFavorited = ref(false)
 
@@ -87,13 +88,6 @@ function goBack() {
   router.back()
 }
 
-function renderStars(rating: number | null): string {
-  if (!rating) return ''
-  const full = Math.floor(rating)
-  const half = rating - full >= 0.5 ? '½' : ''
-  return '★'.repeat(full) + half
-}
-
 async function handleReserveOrBorrow() {
   if (!book.value?.totalCopies || book.value.totalCopies <= 0) {
     alert('暂无馆藏副本，无法预约')
@@ -133,10 +127,10 @@ function statusBadgeColor(status: string): string {
   switch (status) {
     case 'in': return 'var(--success, #34D399)'
     case 'borrowed': return 'var(--warning, #FBBF24)'
-    case 'reserved': return 'var(--accent, #4A9FD8)'
-    case 'maintenance': return 'var(--text-muted, #888)'
+    case 'reserved': return 'var(--accent, #6366F1)'
+    case 'maintenance': return 'var(--text-muted, #8A93A6)'
     case 'lost': case 'discarded': return 'var(--danger, #F87171)'
-    default: return 'var(--text-muted, #888)'
+    default: return 'var(--text-muted, #8A93A6)'
   }
 }
 </script>
@@ -150,7 +144,7 @@ function statusBadgeColor(status: string): string {
       <div class="nav__user">
         <NotifBell />
         <span class="nav__username">{{ realName }}</span>
-        <div class="nav__avatar">{{ userInitials }}</div>
+        <UserMenu :initials="userInitials" />
       </div>
     </nav>
 
@@ -286,7 +280,7 @@ function statusBadgeColor(status: string): string {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--bg-secondary, #F7F8FA);
+  background: var(--bg-page, #F3F5FA);
 }
 
 /* ===== Nav Bar (1440×66) ===== */
@@ -294,17 +288,17 @@ function statusBadgeColor(status: string): string {
   display: flex;
   align-items: center;
   padding: 16px 40px;
-  background: var(--bg-primary, #FFFFFF);
+  background: var(--bg-page, #E4E7F0);
   height: 66px;
 }
 .nav__user { display: flex; align-items: center; gap: 10px; }
-.nav__username { font-family: var(--font-sans, 'Inter', sans-serif); font-size: 13px; font-weight: 500; color: var(--text-secondary, #666); }
+.nav__username { font-family: var(--font-sans, 'Inter', sans-serif); font-size: 13px; font-weight: 500; color: var(--text-secondary, #5A6478); }
 .nav__avatar {
   width: 36px; height: 36px; border-radius: 999px;
-  background: var(--accent-light, #E8F4FD);
+  background: var(--accent-light, #E0E7FF);
   display: flex; align-items: center; justify-content: center;
   font-family: var(--font-sans, 'Inter', sans-serif);
-  font-size: 13px; font-weight: 600; color: var(--accent, #4A9FD8);
+  font-size: 13px; font-weight: 600; color: var(--accent, #6366F1);
   flex-shrink: 0;
   cursor: pointer;
 }
@@ -312,7 +306,7 @@ function statusBadgeColor(status: string): string {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 20px;
   font-weight: 700;
-  color: var(--text-primary, #1A1A1A);
+  color: var(--text-primary, #1A1F36);
   cursor: pointer;
 }
 
@@ -325,7 +319,7 @@ function statusBadgeColor(status: string): string {
   flex: 1;
 }
 
-.loading-msg { padding: 40px; text-align: center; color: var(--text-muted, #888); font-size: 14px; }
+.loading-msg { padding: 40px; text-align: center; color: var(--text-muted, #8A93A6); font-size: 14px; }
 .error-msg { padding: 12px; border-radius: 10px; background: rgba(248,113,113,0.1); color: var(--danger, #F87171); font-size: 13px; }
 
 /* ===== Back Row ===== */
@@ -339,12 +333,12 @@ function statusBadgeColor(status: string): string {
 .back-arrow {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 16px;
-  color: var(--accent, #4A9FD8);
+  color: var(--accent, #6366F1);
 }
 .back-link {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 14px;
-  color: var(--accent, #4A9FD8);
+  color: var(--accent, #6366F1);
 }
 .back-row:hover { opacity: 0.8; }
 
@@ -367,7 +361,7 @@ function statusBadgeColor(status: string): string {
   width: 220px;
   height: 300px;
   border-radius: 12px;
-  background: var(--accent-light, #E8F4FD);
+  background: var(--accent-light, #E0E7FF);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -376,7 +370,7 @@ function statusBadgeColor(status: string): string {
 .cover-isbn {
   font-family: var(--font-mono, 'Geist Mono', monospace);
   font-size: 11px;
-  color: var(--text-muted, #888);
+  color: var(--text-muted, #8A93A6);
   margin: 0;
 }
 
@@ -394,13 +388,13 @@ function statusBadgeColor(status: string): string {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 32px;
   font-weight: 700;
-  color: var(--text-primary, #1A1A1A);
+  color: var(--text-primary, #1A1F36);
   margin: 0;
 }
 .book-author {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 16px;
-  color: var(--text-secondary, #666);
+  color: var(--text-secondary, #5A6478);
   margin: 0;
 }
 
@@ -414,7 +408,7 @@ function statusBadgeColor(status: string): string {
 .meta-reviews {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 13px;
-  color: var(--text-muted, #888);
+  color: var(--text-muted, #8A93A6);
 }
 
 /* Tags */
@@ -422,10 +416,10 @@ function statusBadgeColor(status: string): string {
 .tag {
   padding: 6px 12px;
   border-radius: 999px;
-  background: var(--accent-light, #E8F4FD);
+  background: var(--accent-light, #E0E7FF);
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 12px;
-  color: var(--accent, #4A9FD8);
+  color: var(--accent, #6366F1);
 }
 
 /* Availability */
@@ -437,14 +431,14 @@ function statusBadgeColor(status: string): string {
   gap: 4px;
   padding: 14px;
   width: 120px;
-  background: var(--bg-primary, #FFF);
+  background: linear-gradient(180deg, var(--card-bg-top, #E2E5EC) 0%, var(--card-bg-bottom, #EDEFF5) 100%);
   border-radius: 12px;
-  border: 1px solid var(--border, #E5E7EB);
+  border: 1px solid var(--card-border, #F7FAFF); box-shadow: none;
 }
 .avail-label {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 11px;
-  color: var(--text-muted, #888);
+  color: var(--text-muted, #8A93A6);
 }
 .avail-value {
   font-family: var(--font-mono, 'Geist Mono', monospace);
@@ -458,8 +452,8 @@ function statusBadgeColor(status: string): string {
 .action-row { display: flex; gap: 12px; align-items: center; }
 .btn-borrow {
   padding: 14px 28px;
-  border-radius: 10px;
-  background: var(--accent, #4A9FD8);
+  border-radius: var(--button-radius,999px);
+  background: var(--accent, #6366F1);
   color: var(--text-inverse, #FFF);
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 14px;
@@ -472,7 +466,7 @@ function statusBadgeColor(status: string): string {
 
 .btn-read {
   display: inline-flex; align-items: center; gap: 6px;
-  padding: 14px 24px; border-radius: 10px;
+  padding: 14px 24px; border-radius: var(--button-radius,999px);
   background: var(--success, #34D399);
   color: var(--text-inverse, #FFF);
   font-family: var(--font-sans, 'Inter', sans-serif);
@@ -486,9 +480,9 @@ function statusBadgeColor(status: string): string {
 .btn-fav {
   width: 48px;
   height: 48px;
-  border-radius: 10px;
+  border-radius: var(--button-radius,999px);
   background: var(--bg-primary, #FFF);
-  border: 1px solid var(--border, #E5E7EB);
+  border: 1px solid var(--border, #E0E4EE);
   font-size: 20px;
   color: var(--danger, #F87171);
   display: flex;
@@ -512,16 +506,16 @@ function statusBadgeColor(status: string): string {
 }
 .tab--active .tab-label {
   font-weight: 600;
-  color: var(--accent, #4A9FD8);
+  color: var(--accent, #6366F1);
 }
 .tab:not(.tab--active) .tab-label {
-  color: var(--text-secondary, #666);
+  color: var(--text-secondary, #5A6478);
 }
 .tab-indicator {
   width: 60px;
   height: 2px;
-  background: var(--accent, #4A9FD8);
-  border-radius: 1px;
+  background: var(--accent, #6366F1);
+  border-radius: var(--button-radius,999px);
   position: absolute;
   bottom: 0;
 }
@@ -529,7 +523,7 @@ function statusBadgeColor(status: string): string {
 .tab-divider {
   width: 100%;
   height: 1px;
-  background: var(--border, #E5E7EB);
+  background: var(--border, #E0E4EE);
   margin-top: -8px;
 }
 
@@ -539,27 +533,27 @@ function statusBadgeColor(status: string): string {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 16px;
   font-weight: 600;
-  color: var(--text-primary, #1A1A1A);
+  color: var(--text-primary, #1A1F36);
   margin: 0;
 }
 .tab-description {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 14px;
   line-height: 1.6;
-  color: var(--text-secondary, #666);
+  color: var(--text-secondary, #5A6478);
   margin: 0;
   max-width: 800px;
 }
 .tab-description--empty {
-  color: var(--text-muted, #888);
+  color: var(--text-muted, #8A93A6);
   font-style: italic;
 }
 
 /* ===== Copies Table ===== */
 .copies-table {
-  background: var(--bg-primary, #FFF);
-  border-radius: 12px;
-  border: 1px solid var(--border, #E5E7EB);
+  background: linear-gradient(180deg, var(--card-bg-top, #E2E5EC) 0%, var(--card-bg-bottom, #EDEFF5) 100%);
+  border-radius: var(--card-radius, 16px);
+  border: 1px solid var(--card-border, #F7FAFF); box-shadow: none;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -569,7 +563,7 @@ function statusBadgeColor(status: string): string {
 .table-head {
   display: flex;
   padding: 14px 16px;
-  background: var(--bg-secondary, #F7F8FA);
+  background: var(--bg-secondary, #F3F5FA);
 }
 
 .th {
@@ -577,13 +571,13 @@ function statusBadgeColor(status: string): string {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 12px;
   font-weight: 600;
-  color: var(--text-muted, #888);
+  color: var(--text-muted, #8A93A6);
 }
 
 .table-row {
   display: flex;
   padding: 14px 16px;
-  border-top: 0.5px solid var(--border, #E5E7EB);
+  border-top: 0.5px solid var(--border, #E0E4EE);
   align-items: center;
 }
 
@@ -591,7 +585,7 @@ function statusBadgeColor(status: string): string {
   width: 160px;
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 12px;
-  color: var(--text-secondary, #666);
+  color: var(--text-secondary, #5A6478);
 }
 .td--mono {
   font-family: var(--font-mono, 'Geist Mono', monospace);
@@ -612,7 +606,6 @@ function statusBadgeColor(status: string): string {
 .empty-row {
   padding: 20px;
   text-align: center;
-  color: var(--text-muted, #888);
+  color: var(--text-muted, #8A93A6);
   font-size: 13px;
-}
-</style>
+}</style>

@@ -38,9 +38,20 @@ export async function loginApi(params: LoginParams): Promise<LoginResult> {
   return http.post('/auth/login', params) as any
 }
 
-/** Logout */
+/** Logout — send refreshToken so the backend can revoke it too */
 export async function logoutApi(): Promise<void> {
-  return http.post('/auth/logout') as any
+  const refreshToken = localStorage.getItem('refreshToken') || ''
+  return http.post('/auth/logout', { refreshToken }) as any
+}
+
+/** Logout helper — call API (best-effort), then always clear local session */
+export async function doLogout(): Promise<void> {
+  try {
+    await logoutApi()
+  } catch {
+    /* ignore — always clear local state even if the request fails */
+  }
+  localStorage.clear()
 }
 
 /** Get captcha */

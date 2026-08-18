@@ -2,9 +2,13 @@ package com.library.librarysystem.controller;
 
 import com.library.librarysystem.common.Result;
 import com.library.librarysystem.dto.auth.*;
+import com.library.librarysystem.security.JwtUtils;
 import com.library.librarysystem.security.UserDetailsImpl;
 import com.library.librarysystem.service.AuthService;
 import com.library.librarysystem.service.CaptchaService;
+import com.library.librarysystem.service.TokenBlacklistService;
+import io.jsonwebtoken.Claims;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
@@ -20,6 +24,8 @@ public class AuthController {
 
     private final AuthService authService;
     private final CaptchaService captchaService;
+    private final JwtUtils jwtUtils;
+    private final TokenBlacklistService tokenBlacklistService;
 
     /**
      * POST /api/auth/login
@@ -39,12 +45,37 @@ public class AuthController {
 
     /**
      * POST /api/auth/logout
+     *
+     * Blacklists the current access token (from the Authorization header)
+     * and the refresh token (from the request body) in Redis so that
+     * neither can be used again until they naturally expire.
      */
     @PostMapping("/logout")
-    public Result<Void> logout() {
-        // Stateless JWT — client discards token.
-        // Blacklist logic can be added here when Redis is available.
+    public Result<Void> logout(@RequestBody(required = false) Map<String, String> body,
+                               HttpServletRequest request) {
+        // Blacklist access token
+        String accessToken = extractBearerToken(request);
+        if (accessToken != null && jwtUtils.validateToken(accessToken)) {
+            Claims claims = jwtUtils.parseToken(accessToken);
+            tokenBlacklistService.blacklist(claims.getId(), tokenBlacklistService.remainingTtlMs(claims));
+        }
+
+        // Blacklist refresh token so it can no longer be used to refresh
+        String refreshToken = body != null ? body.get("refreshToken") : null;
+        if (refreshToken != null && !refreshToken.isEmpty() && jwtUtils.validateToken(refreshToken)) {
+            Claims claims = jwtUtils.parseToken(refreshToken);
+            tokenBlacklistService.blacklist(claims.getId(), tokenBlacklistService.remainingTtlMs(claims));
+        }
+
         return Result.success();
+    }
+
+    private String extractBearerToken(HttpServletRequest request) {
+        String header = request.getHeader("Authorization");
+        if (header != null && header.startsWith("Bearer ")) {
+            return header.substring(7);
+        }
+        return null;
     }
 
     /**

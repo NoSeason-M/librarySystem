@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { getMyProfile } from '../api/readers'
 import AppLogo from '../components/AppLogo.vue'
 import { getNotifications, markNotifRead, markAllNotifRead } from '../api/notifications'
+import UserMenu from '../components/UserMenu.vue'
 import type { NotifItem } from '../api/notifications'
 
 const router = useRouter()
@@ -25,8 +26,26 @@ const sidebarLinks = [
   { icon: '📌', label: '我的预约', route: '/reader/reservations' },
   { icon: '⭐', label: '我的收藏', route: '/reader/favorites' },
   { icon: '💰', label: '我的罚款', route: '/reader/fines' },
-  { icon: '⚙️', label: '设置', route: '/reader/settings' },
+  { icon: '🔔', label: '我的通知', route: '/reader/notifications' },
 ]
+
+// 顶栏页面标题映射（最长前缀匹配）
+const titleMap: Record<string, string> = {
+  '/reader': '当前借阅',
+  '/reader/history': '借阅历史',
+  '/reader/reservations': '我的预约',
+  '/reader/favorites': '我的收藏',
+  '/reader/fines': '我的罚款',
+  '/reader/notifications': '我的通知',
+}
+
+const pageTitle = computed(() => {
+  let best = '/reader'
+  for (const key of Object.keys(titleMap)) {
+    if (route.path.startsWith(key) && key.length > best.length) best = key
+  }
+  return titleMap[best] || '个人中心'
+})
 
 onMounted(async () => {
   if (!localStorage.getItem('readerNo')) {
@@ -106,7 +125,7 @@ function notifIcon(type: string): string {
   return icons[type] || '🔔'
 }
 
-// Click outside to close dropdown
+// Click outside to close the notif dropdown
 function handleClickOutside(e: MouseEvent) {
   const target = e.target as HTMLElement
   if (!target.closest('.notif-bell-area')) {
@@ -129,9 +148,9 @@ onUnmounted(() => {
       <span class="nav__logo" @click="router.push('/home')"><AppLogo /> LibraryOS</span>
       <div class="nav__links">
         <span class="nav__link" @click="router.push('/home')">首页</span>
+        <span class="nav__link" @click="router.push({ path: '/home', query: { scrollTo: 'categories' } })">分类</span>
         <span class="nav__link" @click="router.push('/books')">浏览</span>
-        <span class="nav__link nav__link--active">我的</span>
-        <span class="nav__link" @click="router.push('/reader')">个人中心</span>
+        <span class="nav__link nav__link--active">个人中心</span>
       </div>
       <div class="nav__user">
         <!-- Bell Icon -->
@@ -172,7 +191,7 @@ onUnmounted(() => {
         </div>
 
         <span class="nav__username">{{ realName }}</span>
-        <div class="nav__avatar" @click="router.push('/reader')">{{ getInitials(realName) }}</div>
+        <UserMenu :initials="getInitials(realName)" />
       </div>
     </nav>
 
@@ -198,6 +217,7 @@ onUnmounted(() => {
       </aside>
 
       <div class="content">
+        <div class="content-title">{{ pageTitle }}</div>
         <router-view />
       </div>
     </main>
@@ -205,44 +225,43 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.reader-layout { width: 100%; min-height: 100vh; display: flex; flex-direction: column; background: var(--bg-secondary,#F7F8FA); }
+.reader-layout { width: 100%; min-height: 100vh; display: flex; flex-direction: column; background: var(--bg-page, #E4E7F0); }
 
-.nav { display: flex; align-items: center; gap: 32px; padding: 16px 40px; background: var(--bg-primary,#FFF); height: 68px; flex-shrink: 0; }
-.nav__logo { font-family: var(--font-sans,Inter); font-size: 20px; font-weight: 700; color: var(--text-primary,#1A1A1A); cursor: pointer; }
+.nav { display: flex; align-items: center; gap: 32px; padding: 16px 40px; background: var(--bg-page, #E4E7F0); height: 68px; flex-shrink: 0; }
+.nav__logo { font-family: var(--font-sans, Inter); font-size: 20px; font-weight: 700; color: var(--text-primary, #1A1F36); cursor: pointer; }
 .nav__links { display: flex; gap: 24px; flex: 1; }
-.nav__link { font-family: var(--font-sans,Inter); font-size: 14px; color: var(--text-secondary,#666); cursor: pointer; transition: color 0.15s; }
-.nav__link:hover, .nav__link--active { color: var(--accent,#4A9FD8); font-weight: 600; }
+.nav__link { font-family: var(--font-sans, Inter); font-size: 14px; color: var(--text-secondary, #5A6478); cursor: pointer; transition: color 0.15s; }
+.nav__link:hover, .nav__link--active { color: var(--accent, #6366F1); font-weight: 600; }
 .nav__user { display: flex; align-items: center; gap: 10px; position: relative; }
-.nav__username { font-family: var(--font-sans,Inter); font-size: 13px; font-weight: 500; color: var(--text-secondary,#666); }
-.nav__avatar { width: 36px; height: 36px; border-radius: 999px; background: var(--accent-light,#E8F4FD); display: flex; align-items: center; justify-content: center; font-family: var(--font-sans,Inter); font-size: 13px; font-weight: 600; color: var(--accent,#4A9FD8); flex-shrink: 0; cursor: pointer; }
+.nav__username { font-family: var(--font-sans, Inter); font-size: 13px; font-weight: 500; color: var(--text-secondary, #5A6478); }
 
 /* ===== Notification Bell ===== */
 .notif-bell-area { position: relative; }
-.bell-wrap { position: relative; cursor: pointer; padding: 6px; border-radius: 8px; transition: background 0.15s; display: flex; align-items: center; }
-.bell-wrap:hover { background: var(--bg-secondary,#F7F8FA); }
+.bell-wrap { position: relative; cursor: pointer; padding: 6px; border-radius: 10px; transition: background 0.15s; display: flex; align-items: center; }
+.bell-wrap:hover { background: var(--bg-secondary, #F3F5FA); }
 .bell-icon { font-size: 18px; line-height: 1; }
-.bell-badge { position: absolute; top: 0; right: -4px; min-width: 16px; height: 16px; border-radius: 999px; background: var(--danger,#F87171); color: var(--text-inverse,#FFF); font-family: var(--font-sans,Inter); font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; padding: 0 4px; line-height: 1; }
+.bell-badge { position: absolute; top: 0; right: -4px; min-width: 16px; height: 16px; border-radius: 999px; background: var(--danger, #F87171); color: var(--text-inverse, #FFF); font-family: var(--font-sans, Inter); font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; padding: 0 4px; line-height: 1; }
 
 /* Dropdown */
-.notif-dropdown { position: absolute; top: calc(100% + 8px); right: 0; width: 380px; background: var(--bg-primary,#FFF); border-radius: var(--card-radius,16px); border: 1px solid var(--border,#E5E7EB); box-shadow: 0 8px 24px rgba(0,0,0,0.1); z-index: 1000; display: flex; flex-direction: column; max-height: 480px; overflow-y: auto; }
+.notif-dropdown { position: absolute; top: calc(100% + 8px); right: 0; width: 380px; background: var(--bg-primary, #FFF); border-radius: var(--card-radius, 18px); box-shadow: var(--shadow-pop, 0 8px 24px rgba(31,38,66,0.12)); z-index: 1000; display: flex; flex-direction: column; max-height: 480px; overflow-y: auto; }
 .notif-dropdown__header { display: flex; justify-content: space-between; align-items: center; padding: 16px 16px 12px; }
-.notif-dropdown__title { font-family: var(--font-sans,Inter); font-size: 16px; font-weight: 600; color: var(--text-primary,#1A1A1A); }
-.notif-dropdown__markall { font-family: var(--font-sans,Inter); font-size: 12px; font-weight: 500; color: var(--accent,#4A9FD8); cursor: pointer; }
+.notif-dropdown__title { font-family: var(--font-sans, Inter); font-size: 16px; font-weight: 600; color: var(--text-primary, #1A1F36); }
+.notif-dropdown__markall { font-family: var(--font-sans, Inter); font-size: 12px; font-weight: 500; color: var(--accent, #6366F1); cursor: pointer; }
 .notif-dropdown__markall:hover { opacity: 0.8; }
-.notif-dropdown__divider { height: 1px; background: var(--border,#E5E7EB); margin: 0; }
-.notif-dropdown__empty { padding: 32px 16px; text-align: center; font-family: var(--font-sans,Inter); font-size: 13px; color: var(--text-muted,#888); }
+.notif-dropdown__divider { height: 1px; background: var(--border, #E0E4EE); margin: 0; }
+.notif-dropdown__empty { padding: 32px 16px; text-align: center; font-family: var(--font-sans, Inter); font-size: 13px; color: var(--text-muted, #8A93A6); }
 .notif-dropdown__item { display: flex; gap: 10px; padding: 12px 16px; cursor: pointer; transition: background 0.1s; align-items: flex-start; }
-.notif-dropdown__item:hover { background: var(--bg-secondary,#F7F8FA); }
-.notif-dropdown__footer { padding: 12px 16px; text-align: center; font-family: var(--font-sans,Inter); font-size: 13px; font-weight: 500; color: var(--accent,#4A9FD8); cursor: pointer; }
+.notif-dropdown__item:hover { background: var(--bg-secondary, #F3F5FA); }
+.notif-dropdown__footer { padding: 12px 16px; text-align: center; font-family: var(--font-sans, Inter); font-size: 13px; font-weight: 500; color: var(--accent, #6366F1); cursor: pointer; }
 .notif-dropdown__footer:hover { opacity: 0.8; }
 
 .notif-item-icon { font-size: 14px; line-height: 1.3; flex-shrink: 0; }
 .notif-item-content { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .notif-item-top { display: flex; align-items: center; gap: 6px; }
-.notif-item-dot { width: 8px; height: 8px; border-radius: 999px; background: var(--danger,#F87171); flex-shrink: 0; }
-.notif-item-title { font-family: var(--font-sans,Inter); font-size: 13px; font-weight: 600; color: var(--text-primary,#1A1A1A); flex: 1; }
-.notif-item-time { font-family: var(--font-sans,Inter); font-size: 11px; color: var(--text-muted,#888); flex-shrink: 0; }
-.notif-item-desc { font-family: var(--font-sans,Inter); font-size: 12px; color: var(--text-secondary,#666); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.notif-item-dot { width: 8px; height: 8px; border-radius: 999px; background: var(--danger, #F87171); flex-shrink: 0; }
+.notif-item-title { font-family: var(--font-sans, Inter); font-size: 13px; font-weight: 600; color: var(--text-primary, #1A1F36); flex: 1; }
+.notif-item-time { font-family: var(--font-sans, Inter); font-size: 11px; color: var(--text-muted, #8A93A6); flex-shrink: 0; }
+.notif-item-desc { font-family: var(--font-sans, Inter); font-size: 12px; color: var(--text-secondary, #5A6478); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .fade-enter-active, .fade-leave-active { transition: opacity 0.15s; }
 .fade-enter-from, .fade-leave-to { opacity: 0; }
@@ -250,18 +269,18 @@ onUnmounted(() => {
 /* ===== Main ===== */
 .main { display: flex; gap: 32px; padding: 40px 80px; flex: 1; overflow-y: auto; }
 .sidebar { width: 280px; display: flex; flex-direction: column; gap: 16px; flex-shrink: 0; }
-.profile-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px; background: var(--bg-primary,#FFF); border-radius: var(--card-radius,16px); border: 1px solid var(--border,#E5E7EB); cursor: pointer; transition: box-shadow 0.15s; }
-.profile-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
-.profile-avatar { width: 72px; height: 72px; border-radius: 999px; background: var(--accent-light,#E8F4FD); display: flex; align-items: center; justify-content: center; font-family: var(--font-sans,Inter); font-size: 28px; font-weight: 600; color: var(--accent,#4A9FD8); }
-.profile-name { font-family: var(--font-sans,Inter); font-size: 18px; font-weight: 600; color: var(--text-primary,#1A1A1A); margin: 0; }
-.profile-no { font-family: var(--font-mono,'Geist Mono',monospace); font-size: 12px; color: var(--text-muted,#888); margin: 0; }
-.profile-badge { padding: 6px 14px; border-radius: 999px; background: var(--accent-light,#E8F4FD); font-family: var(--font-sans,Inter); font-size: 12px; font-weight: 500; color: var(--accent,#4A9FD8); }
-.quick-links { display: flex; flex-direction: column; gap: 4px; padding: 12px; background: var(--bg-primary,#FFF); border-radius: var(--card-radius,16px); border: 1px solid var(--border,#E5E7EB); }
-.quick-link { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 8px; cursor: pointer; transition: background 0.15s; }
-.quick-link:hover { background: var(--accent-light,#E8F4FD); }
-.quick-link--active { background: var(--accent-light,#E8F4FD); }
-.quick-link__icon { font-family: var(--font-sans,Inter); font-size: 16px; color: var(--text-secondary,#666); width: 20px; text-align: center; }
-.quick-link__label { font-family: var(--font-sans,Inter); font-size: 13px; color: var(--text-primary,#1A1A1A); }
-.quick-link--active .quick-link__label { color: var(--accent,#4A9FD8); font-weight: 600; }
+.profile-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 24px; background: linear-gradient(180deg, var(--card-bg-top, #E2E5EC) 0%, var(--card-bg-bottom, #EDEFF5) 100%); border-radius: var(--card-radius, 16px); border: 1px solid var(--card-border, #F7FAFF); box-shadow: none; cursor: pointer; transition: transform 0.15s; }
+.profile-card:hover { transform: translateY(-2px); }
+.profile-avatar { width: 72px; height: 72px; border-radius: 999px; background: var(--accent-light, #E0E7FF); display: flex; align-items: center; justify-content: center; font-family: var(--font-sans, Inter); font-size: 28px; font-weight: 600; color: var(--accent, #6366F1); }
+.profile-name { font-family: var(--font-sans, Inter); font-size: 18px; font-weight: 600; color: var(--text-primary, #1A1F36); margin: 0; }
+.profile-no { font-family: var(--font-mono, 'Geist Mono', monospace); font-size: 12px; color: var(--text-muted, #8A93A6); margin: 0; }
+.profile-badge { padding: 6px 14px; border-radius: 999px; background: var(--accent-light, #E0E7FF); font-family: var(--font-sans, Inter); font-size: 12px; font-weight: 500; color: var(--accent, #6366F1); }
+.quick-links { display: flex; flex-direction: column; gap: 4px; padding: 12px; background: linear-gradient(180deg, var(--card-bg-top, #E2E5EC) 0%, var(--card-bg-bottom, #EDEFF5) 100%); border-radius: var(--card-radius, 16px); border: 1px solid var(--card-border, #F7FAFF); box-shadow: none; }
+.quick-link { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; cursor: pointer; transition: background 0.15s; }
+.quick-link:hover { background: var(--bg-secondary, #F3F5FA); }
+.quick-link--active { background: var(--accent-light, #E0E7FF); }
+.quick-link__icon { font-family: var(--font-sans, Inter); font-size: 16px; color: var(--text-secondary, #6B7280); width: 20px; text-align: center; }
+.quick-link__label { font-family: var(--font-sans, Inter); font-size: 13px; color: var(--text-secondary, #6B7280); }
+.quick-link--active .quick-link__label { color: var(--accent, #6366F1); font-weight: 600; }
 .content { flex: 1; display: flex; flex-direction: column; gap: 24px; min-width: 0; }
-</style>
+.content-title { font-family: var(--font-sans, Inter); font-size: 22px; font-weight: 700; color: var(--text-primary, #1A1F36); }</style>

@@ -26,6 +26,7 @@ public class ReaderService {
     private final SysUserRoleMapper userRoleMapper;
     private final FineRecordMapper fineRecordMapper;
     private final PasswordEncoder passwordEncoder;
+    private final RedisCacheService redisCacheService;
 
     public Map<String, Object> listReaders(String keyword, Long readerTypeId, Integer cardStatus, String readerNo, String email, String registerDateStart, String registerDateEnd, int page, int size) {
         // Start with all readers
@@ -117,6 +118,7 @@ public class ReaderService {
         reader.setTotalBorrowed(0);
         reader.setCurrentBorrowed(0);
         readerMapper.insert(reader);
+        redisCacheService.deleteByPrefix("stat:");
 
         Map<String, Object> result = new HashMap<>(toReaderItem(reader));
         result.put("username", username);
@@ -145,6 +147,7 @@ public class ReaderService {
         }
 
         readerMapper.updateById(reader);
+        redisCacheService.deleteByPrefix("stat:");
     }
 
     public void updateCardStatus(Long id, String action) {

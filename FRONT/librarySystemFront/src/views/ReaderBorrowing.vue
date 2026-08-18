@@ -69,7 +69,6 @@ async function handleRenew(recordId: number, event: Event) {
   <div class="borrowing-page">
     <!-- Header -->
     <div class="page-header">
-      <h1 class="page-title">当前借阅</h1>
       <div class="search-bar">
         <span class="search-icon">🔍</span>
         <input v-model="keyword" class="search-input" placeholder="搜索图书..." @keyup.enter="() => {}" />
@@ -133,35 +132,34 @@ async function handleRenew(recordId: number, event: Event) {
 <style scoped>
 .borrowing-page { display: flex; flex-direction: column; gap: 28px; padding: 8px 0; }
 .page-header { display: flex; justify-content: space-between; align-items: center; }
-.page-title { font-family: var(--font-sans,Inter); font-size: 24px; font-weight: 700; color: var(--text-primary,#1A1A1A); margin: 0; }
-.search-bar { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 20px; border-radius: 999px; background: var(--bg-primary,#FFF); border: 1.5px solid var(--border,#E5E7EB); }
-.search-icon { font-size: 14px; color: var(--text-muted,#888); }
-.search-input { width: 160px; background: transparent; border: none; outline: none; font-family: var(--font-sans,Inter); font-size: 13px; color: var(--text-primary,#1A1A1A); }
-.search-input::placeholder { color: var(--text-muted,#888); }
-.search-btn { padding: 10px 20px; border-radius: 999px; background: var(--accent,#4A9FD8); color: var(--text-inverse,#FFF); font-family: var(--font-sans,Inter); font-size: 13px; font-weight: 600; border: none; cursor: pointer; }
-.loading-msg { padding: 40px; text-align: center; color: var(--text-muted,#888); font-size: 14px; }
+.page-title { font-family: var(--font-sans,Inter); font-size: 24px; font-weight: 700; color: var(--text-primary,#1A1F36); margin: 0; }
+.search-bar { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 20px; border-radius: 999px; background: var(--bg-primary,#FFF); border: 1.5px solid var(--border,#E0E4EE); }
+.search-icon { font-size: 14px; color: var(--text-muted,#8A93A6); }
+.search-input { width: 160px; background: transparent; border: none; outline: none; font-family: var(--font-sans,Inter); font-size: 13px; color: var(--text-primary,#1A1F36); }
+.search-input::placeholder { color: var(--text-muted,#8A93A6); }
+.search-btn { padding: 10px 20px; border-radius: 999px; background: var(--accent,#6366F1); color: var(--text-inverse,#FFF); font-family: var(--font-sans,Inter); font-size: 13px; font-weight: 600; border: none; cursor: pointer; }
+.loading-msg { padding: 40px; text-align: center; color: var(--text-muted,#8A93A6); font-size: 14px; }
 .stats-row { display: flex; gap: 16px; }
-.stat-card { flex: 1; padding: 20px; background: var(--bg-primary,#FFF); border-radius: var(--card-radius,16px); border: 1px solid var(--border,#E5E7EB); display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.stat-label { font-family: var(--font-sans,Inter); font-size: 12px; color: var(--text-muted,#888); }
+.stat-card { flex: 1; padding: 20px; background: linear-gradient(180deg, var(--card-bg-top, #E2E5EC) 0%, var(--card-bg-bottom, #EDEFF5) 100%); border-radius: var(--card-radius,16px); border: 1px solid var(--card-border, #F7FAFF); box-shadow: none; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.stat-label { font-family: var(--font-sans,Inter); font-size: 12px; color: var(--text-muted,#8A93A6); }
 .stat-value { font-family: var(--font-mono,'Geist Mono',monospace); font-size: 28px; font-weight: 700; }
-.stat-value--accent { color: var(--accent,#4A9FD8); }
+.stat-value--accent { color: var(--accent,#6366F1); }
 .stat-value--danger { color: var(--danger,#F87171); }
 .stat-value--success { color: var(--success,#34D399); }
 .stat-unit { font-family: var(--font-sans,Inter); font-size: 14px; font-weight: 400; margin-left: 2px; }
 
-.table { background: var(--bg-primary,#FFF); border-radius: var(--card-radius,16px); border: 1px solid var(--border,#E5E7EB); display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
-.table-head { display: flex; padding: 12px 20px; background: var(--bg-secondary,#F7F8FA); }
-.th { font-family: var(--font-sans,Inter); font-size: 12px; font-weight: 600; color: var(--text-muted,#888); flex-shrink: 0; }
-.table-row { display: flex; padding: 12px 20px; align-items: center; border-top: 0.5px solid var(--border,#E5E7EB); cursor: pointer; transition: background 0.1s; }
-.table-row:hover { background: var(--accent-light,#E8F4FD); }
-.table-empty { padding: 40px; text-align: center; color: var(--text-muted,#888); font-size: 13px; }
-.td { font-family: var(--font-sans,Inter); font-size: 12px; color: var(--text-secondary,#666); flex-shrink: 0; }
-.td--title { font-weight: 500; color: var(--text-primary,#1A1A1A); }
+.table { background: linear-gradient(180deg, var(--card-bg-top, #E2E5EC) 0%, var(--card-bg-bottom, #EDEFF5) 100%); border-radius: var(--card-radius,16px); border: 1px solid var(--card-border, #F7FAFF); box-shadow: none; display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
+.table-head { display: flex; padding: 12px 20px; background: var(--bg-secondary,#F3F5FA); }
+.th { font-family: var(--font-sans,Inter); font-size: 12px; font-weight: 600; color: var(--text-muted,#8A93A6); flex-shrink: 0; }
+.table-row { display: flex; padding: 12px 20px; align-items: center; border-top: 0.5px solid var(--border,#E0E4EE); cursor: pointer; transition: background 0.1s; }
+.table-row:hover { background: var(--accent-light,#E0E7FF); }
+.table-empty { padding: 40px; text-align: center; color: var(--text-muted,#8A93A6); font-size: 13px; }
+.td { font-family: var(--font-sans,Inter); font-size: 12px; color: var(--text-secondary,#5A6478); flex-shrink: 0; }
+.td--title { font-weight: 500; color: var(--text-primary,#1A1F36); }
 .td--mono { font-family: var(--font-mono,'Geist Mono',monospace); }
 .td--overdue { color: var(--danger,#F87171); font-weight: 600; }
 .status-badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-family: var(--font-sans,Inter); font-size: 11px; font-weight: 500; }
 .status-badge--success { background: rgba(52,211,153,0.12); color: var(--success,#34D399); }
 .status-badge--danger { background: rgba(248,113,113,0.12); color: var(--danger,#F87171); }
-.action-link { font-family: var(--font-sans,Inter); font-size: 13px; font-weight: 500; color: var(--accent,#4A9FD8); cursor: pointer; }
-.action-link--disabled { color: var(--text-muted,#888); cursor: default; }
-</style>
+.action-link { font-family: var(--font-sans,Inter); font-size: 13px; font-weight: 500; color: var(--accent,#6366F1); cursor: pointer; }
+.action-link--disabled { color: var(--text-muted,#8A93A6); cursor: default; }</style>

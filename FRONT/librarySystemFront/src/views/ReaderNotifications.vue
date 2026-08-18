@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { getNotifications, markNotifRead, markAllNotifRead, deleteNotif, type NotifItem } from '../api/notifications'
+import { openNotifDetail } from '../lib/notifDetail'
 
 const loading = ref(true)
 const notifs = ref<NotifItem[]>([])
@@ -46,6 +47,12 @@ async function handleMarkRead(n: NotifItem) {
     n.readFlag = true
     unreadCount.value = Math.max(0, unreadCount.value - 1)
   } catch { /* ignore */ }
+}
+
+// 点击通知：标记已读 + 弹窗展示完整内容
+function handleOpen(n: NotifItem) {
+  if (!n.readFlag) handleMarkRead(n)
+  openNotifDetail(n)
 }
 
 async function handleMarkAllRead() {
@@ -97,7 +104,6 @@ import { computed } from 'vue'
   <div class="notif-page">
     <div class="page-header">
       <div class="page-header-row">
-        <h1 class="page-title">通知</h1>
         <span v-if="unreadCount > 0" class="unread-badge">{{ unreadCount }} 条未读</span>
       </div>
       <button v-if="unreadCount > 0" class="btn-mark-all" @click="handleMarkAllRead">全部标记已读</button>
@@ -117,7 +123,7 @@ import { computed } from 'vue'
     <template v-if="!loading">
       <div v-if="notifs.length === 0" class="empty-state">暂无通知</div>
 
-      <div v-for="n in notifs" :key="n.id" class="notif-card" @click="handleMarkRead(n)">
+      <div v-for="n in notifs" :key="n.id" class="notif-card" @click="handleOpen(n)">
         <div class="notif-card__left">
           <span class="notif-card__icon">{{ notifIcon(n.type) }}</span>
           <div v-if="!n.readFlag" class="notif-card__dot"></div>
@@ -153,38 +159,37 @@ import { computed } from 'vue'
 .notif-page { display: flex; flex-direction: column; gap: 28px; padding: 8px 0; }
 .page-header { display: flex; justify-content: space-between; align-items: center; }
 .page-header-row { display: flex; align-items: center; gap: 12px; }
-.page-title { font-family: var(--font-sans,Inter); font-size: 24px; font-weight: 700; color: var(--text-primary,#1A1A1A); margin: 0; }
+.page-title { font-family: var(--font-sans,Inter); font-size: 24px; font-weight: 700; color: var(--text-primary,#1A1F36); margin: 0; }
 .unread-badge { font-family: var(--font-sans,Inter); font-size: 12px; font-weight: 500; color: var(--text-inverse,#FFF); background: var(--danger,#F87171); padding: 4px 10px; border-radius: 999px; }
-.btn-mark-all { padding: 8px 16px; border-radius: 8px; border: none; background: transparent; font-family: var(--font-sans,Inter); font-size: 13px; font-weight: 500; color: var(--accent,#4A9FD8); cursor: pointer; }
+.btn-mark-all { padding: 8px 16px; border-radius: var(--button-radius,999px); border: none; background: transparent; font-family: var(--font-sans,Inter); font-size: 13px; font-weight: 500; color: var(--accent,#6366F1); cursor: pointer; }
 .btn-mark-all:hover { opacity: 0.8; }
 
-.tabs-bar { display: flex; gap: 4px; background: var(--bg-primary,#FFF); border-radius: 10px; border: 1px solid var(--border,#E5E7EB); padding: 3px; width: fit-content; }
-.tab { padding: 6px 16px; border-radius: 8px; font-family: var(--font-sans,Inter); font-size: 12px; font-weight: 500; color: var(--text-secondary,#666); cursor: pointer; transition: all 0.15s; }
-.tab--active { background: var(--accent,#4A9FD8); color: var(--text-inverse,#FFF); font-weight: 600; }
+.tabs-bar { display: flex; gap: 4px; background: var(--bg-primary,#FFF); border-radius: 10px; border: 1px solid var(--border,#E0E4EE); padding: 3px; width: fit-content; }
+.tab { padding: 6px 16px; border-radius: var(--button-radius,999px); font-family: var(--font-sans,Inter); font-size: 12px; font-weight: 500; color: var(--text-secondary,#5A6478); cursor: pointer; transition: all 0.15s; }
+.tab--active { background: var(--accent,#6366F1); color: var(--text-inverse,#FFF); font-weight: 600; }
 
-.loading-msg { padding: 40px; text-align: center; color: var(--text-muted,#888); font-size: 14px; }
-.empty-state { padding: 48px; text-align: center; color: var(--text-muted,#888); font-size: 13px; background: var(--bg-primary,#FFF); border-radius: var(--card-radius,16px); border: 1px solid var(--border,#E5E7EB); }
+.loading-msg { padding: 40px; text-align: center; color: var(--text-muted,#8A93A6); font-size: 14px; }
+.empty-state { padding: 48px; text-align: center; color: var(--text-muted,#8A93A6); font-size: 13px; background: linear-gradient(180deg, var(--card-bg-top, #E2E5EC) 0%, var(--card-bg-bottom, #EDEFF5) 100%); border-radius: var(--card-radius,16px); border: 1px solid var(--card-border, #F7FAFF); box-shadow: none; }
 
-.notif-card { display: flex; gap: 14px; padding: 16px 20px; background: var(--bg-primary,#FFF); border-radius: 12px; border: 1px solid var(--border,#E5E7EB); align-items: flex-start; cursor: pointer; transition: box-shadow 0.15s; }
+.notif-card { display: flex; gap: 14px; padding: 16px 20px; background: linear-gradient(180deg, var(--card-bg-top, #E2E5EC) 0%, var(--card-bg-bottom, #EDEFF5) 100%); border-radius: 12px; border: 1px solid var(--card-border, #F7FAFF); box-shadow: none; align-items: flex-start; cursor: pointer; transition: box-shadow 0.15s; }
 .notif-card:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
 .notif-card__left { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 20px; flex-shrink: 0; padding-top: 2px; }
 .notif-card__icon { font-size: 16px; line-height: 1; }
 .notif-card__dot { width: 8px; height: 8px; border-radius: 999px; background: var(--danger,#F87171); }
 .notif-card__content { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .notif-card__top { display: flex; align-items: center; gap: 12px; }
-.notif-card__title { font-family: var(--font-sans,Inter); font-size: 14px; font-weight: 600; color: var(--text-primary,#1A1A1A); }
-.notif-card__time { font-family: var(--font-sans,Inter); font-size: 11px; color: var(--text-muted,#888); flex-shrink: 0; }
-.notif-card__desc { font-family: var(--font-sans,Inter); font-size: 13px; color: var(--text-secondary,#666); margin: 0; line-height: 1.5; }
-.notif-card__type { font-family: var(--font-sans,Inter); font-size: 11px; font-weight: 500; color: var(--accent,#4A9FD8); background: var(--accent-light,#E8F4FD); padding: 2px 8px; border-radius: 999px; width: fit-content; }
-.notif-card__del { width: 24px; height: 24px; border-radius: 6px; border: none; background: transparent; color: var(--text-muted,#888); cursor: pointer; font-size: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.notif-card__title { font-family: var(--font-sans,Inter); font-size: 14px; font-weight: 600; color: var(--text-primary,#1A1F36); }
+.notif-card__time { font-family: var(--font-sans,Inter); font-size: 11px; color: var(--text-muted,#8A93A6); flex-shrink: 0; }
+.notif-card__desc { font-family: var(--font-sans,Inter); font-size: 13px; color: var(--text-secondary,#5A6478); margin: 0; line-height: 1.5; }
+.notif-card__type { font-family: var(--font-sans,Inter); font-size: 11px; font-weight: 500; color: var(--accent,#6366F1); background: var(--accent-light,#E0E7FF); padding: 2px 8px; border-radius: 999px; width: fit-content; }
+.notif-card__del { width: 24px; height: 24px; border-radius: 6px; border: none; background: transparent; color: var(--text-muted,#8A93A6); cursor: pointer; font-size: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 .notif-card__del:hover { background: rgba(248,113,113,0.1); color: var(--danger,#F87171); }
 
 .pagination { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; }
-.page-info { font-family: var(--font-sans,Inter); font-size: 12px; color: var(--text-muted,#888); }
+.page-info { font-family: var(--font-sans,Inter); font-size: 12px; color: var(--text-muted,#8A93A6); }
 .page-buttons { display: flex; gap: 4px; align-items: center; }
-.page-prev, .page-next { font-family: var(--font-sans,Inter); font-size: 12px; color: var(--accent,#4A9FD8); cursor: pointer; padding: 0 4px; }
-.page--disabled { color: var(--text-muted,#888); cursor: default; }
-.page-num { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-family: var(--font-sans,Inter); font-size: 12px; color: var(--text-secondary,#666); cursor: pointer; background: var(--bg-primary,#FFF); border: 1px solid var(--border,#E5E7EB); }
-.page-num--active { background: var(--accent,#4A9FD8); color: var(--text-inverse,#FFF); font-weight: 600; border-color: var(--accent,#4A9FD8); }
-.page-ellipsis { font-size: 12px; color: var(--text-muted,#888); padding: 0 4px; }
-</style>
+.page-prev, .page-next { font-family: var(--font-sans,Inter); font-size: 12px; color: var(--accent,#6366F1); cursor: pointer; padding: 0 4px; }
+.page--disabled { color: var(--text-muted,#8A93A6); cursor: default; }
+.page-num { width: 32px; height: 32px; border-radius: var(--button-radius,999px); display: flex; align-items: center; justify-content: center; font-family: var(--font-sans,Inter); font-size: 12px; color: var(--text-secondary,#5A6478); cursor: pointer; background: var(--bg-primary,#FFF); border: 1px solid var(--border,#E0E4EE); }
+.page-num--active { background: var(--accent,#6366F1); color: var(--text-inverse,#FFF); font-weight: 600; border-color: var(--accent,#6366F1); }
+.page-ellipsis { font-size: 12px; color: var(--text-muted,#8A93A6); padding: 0 4px; }</style>

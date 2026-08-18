@@ -24,41 +24,68 @@ public class StatisticsService {
     private final ReaderMapper readerMapper;
     private final CategoryMapper categoryMapper;
     private final SysOperationLogMapper operationLogMapper;
+    private final RedisCacheService redisCacheService;
 
     public Map<String, Object> getBorrowStats(String startDate, String endDate, String type) {
-        LocalDate start = startDate != null ? LocalDate.parse(startDate) : LocalDate.now().minusMonths(6);
+        String key = "stat:borrow:" + (startDate != null ? startDate : "default")
+                + ":" + (endDate != null ? endDate : "default")
+                + ":" + (type != null ? type : "default");
+        return redisCacheService.getOrCompute(key, () -> computeBorrowStats(startDate, endDate, type));
+    }
+
+    private Map<String, Object> computeBorrowStats(String startDate, String endDate, String type) {
+        String gran = type != null ? type : "month";
         LocalDate end = endDate != null ? LocalDate.parse(endDate) : LocalDate.now();
+        LocalDate start;
+        if (startDate != null) {
+            start = LocalDate.parse(startDate);
+        } else {
+            // 按粒度给默认回看窗口：天→近30天；周→近12周(周一)；月→近6个月(月初)
+            start = switch (gran) {
+                case "day" -> end.minusDays(29);
+                case "week" -> end.minusWeeks(11).with(java.time.DayOfWeek.MONDAY);
+                default -> end.minusMonths(5).withDayOfMonth(1);
+            };
+        }
+
         List<BorrowRecord> allRecords = borrowRecordMapper.selectList(null);
         List<Map<String, Object>> chartData = new ArrayList<>();
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("MM/dd");
 
-        long months = ChronoUnit.MONTHS.between(start.withDayOfMonth(1), end.withDayOfMonth(1));
-        for (int i = 0; i <= months; i++) {
-            LocalDate m = start.plusMonths(i).withDayOfMonth(1);
-            LocalDate mEnd = m.withDayOfMonth(m.lengthOfMonth());
-            String label = m.format(DateTimeFormatter.ofPattern("MM/dd"));
-
-            LocalDateTime periodStart = m.atStartOfDay();
-            LocalDateTime periodEnd = mEnd.atTime(LocalTime.MAX);
-
-            long borrowCount = allRecords.stream()
-                    .filter(r -> r.getCreateTime() != null && !r.getCreateTime().isBefore(periodStart) && !r.getCreateTime().isAfter(periodEnd))
-                    .count();
-            long returnCount = allRecords.stream()
-                    .filter(r -> r.getReturnDate() != null && !r.getReturnDate().isBefore(periodStart) && !r.getReturnDate().isAfter(periodEnd))
-                    .count();
-
-            if (borrowCount > 0 || returnCount > 0) {
-                Map<String, Object> item = new HashMap<>();
-                item.put("date", label);
-                item.put("borrowCount", borrowCount);
-                item.put("returnCount", returnCount);
-                chartData.add(item);
+        switch (gran) {
+            case "day" -> {
+                for (long i = 0; i <= ChronoUnit.DAYS.between(start, end); i++) {
+                    LocalDate d = start.plusDays(i);
+                    addBorrowBucket(chartData, allRecords, d.atStartOfDay(), d.atTime(LocalTime.MAX), d.format(fmt));
+                }
+            }
+            case "week" -> {
+                LocalDate w = start.with(java.time.DayOfWeek.MONDAY);
+                while (!w.isAfter(end)) {
+                    addBorrowBucket(chartData, allRecords, w.atStartOfDay(), w.plusDays(6).atTime(LocalTime.MAX), w.format(fmt));
+                    w = w.plusWeeks(1);
+                }
+            }
+            default -> {
+                long months = ChronoUnit.MONTHS.between(start.withDayOfMonth(1), end.withDayOfMonth(1));
+                for (int i = 0; i <= months; i++) {
+                    LocalDate m = start.plusMonths(i).withDayOfMonth(1);
+                    LocalDate mEnd = m.withDayOfMonth(m.lengthOfMonth());
+                    addBorrowBucket(chartData, allRecords, m.atStartOfDay(), mEnd.atTime(LocalTime.MAX), m.format(fmt));
+                }
             }
         }
 
-        long totalBorrow = allRecords.size();
-        long totalReturn = allRecords.stream().filter(r -> r.getReturnDate() != null).count();
-        long days = ChronoUnit.DAYS.between(start, end);
+        // 摘要统计范围跟随所选周期
+        LocalDateTime periodStart = start.atStartOfDay();
+        LocalDateTime periodEnd = end.atTime(LocalTime.MAX);
+        long totalBorrow = allRecords.stream()
+                .filter(r -> r.getCreateTime() != null && !r.getCreateTime().isBefore(periodStart) && !r.getCreateTime().isAfter(periodEnd))
+                .count();
+        long totalReturn = allRecords.stream()
+                .filter(r -> r.getReturnDate() != null && !r.getReturnDate().isBefore(periodStart) && !r.getReturnDate().isAfter(periodEnd))
+                .count();
+        long days = ChronoUnit.DAYS.between(start, end) + 1;
 
         Map<String, Object> summary = new HashMap<>();
         summary.put("totalBorrow", totalBorrow);
@@ -73,7 +100,30 @@ public class StatisticsService {
         return result;
     }
 
+    /** 给 borrow 折线图追加一个时间桶（借出/归还，空桶跳过） */
+    private void addBorrowBucket(List<Map<String, Object>> chartData, List<BorrowRecord> allRecords,
+                                 LocalDateTime periodStart, LocalDateTime periodEnd, String label) {
+        long borrowCount = allRecords.stream()
+                .filter(r -> r.getCreateTime() != null && !r.getCreateTime().isBefore(periodStart) && !r.getCreateTime().isAfter(periodEnd))
+                .count();
+        long returnCount = allRecords.stream()
+                .filter(r -> r.getReturnDate() != null && !r.getReturnDate().isBefore(periodStart) && !r.getReturnDate().isAfter(periodEnd))
+                .count();
+        if (borrowCount > 0 || returnCount > 0) {
+            Map<String, Object> item = new HashMap<>();
+            item.put("date", label);
+            item.put("borrowCount", borrowCount);
+            item.put("returnCount", returnCount);
+            chartData.add(item);
+        }
+    }
+
     public List<Map<String, Object>> getHotBooks(String type, int limit) {
+        return redisCacheService.getOrCompute("stat:hot:" + type + ":" + limit,
+                () -> computeHotBooks(type, limit));
+    }
+
+    private List<Map<String, Object>> computeHotBooks(String type, int limit) {
         List<BookInfo> books = bookInfoMapper.selectList(
                 new LambdaQueryWrapper<BookInfo>()
                         .eq(BookInfo::getStatus, 1)
@@ -99,6 +149,10 @@ public class StatisticsService {
     }
 
     public Map<String, Object> getCirculationStats() {
+        return redisCacheService.getOrCompute("stat:circulation", this::computeCirculationStats);
+    }
+
+    private Map<String, Object> computeCirculationStats() {
         LocalDateTime todayStart = LocalDateTime.of(LocalDate.now(), LocalTime.MIN);
         LocalDateTime todayEnd = LocalDateTime.of(LocalDate.now(), LocalTime.MAX);
 
@@ -134,6 +188,10 @@ public class StatisticsService {
     }
 
     public Map<String, Object> getCollectionStats() {
+        return redisCacheService.getOrCompute("stat:collection", this::computeCollectionStats);
+    }
+
+    private Map<String, Object> computeCollectionStats() {
         long totalBooks = bookInfoMapper.selectCount(null);
         long totalCopies = bookCopyMapper.selectCount(null);
 
@@ -169,18 +227,21 @@ public class StatisticsService {
             rootCount.merge(rootId, 1L, Long::sum);
         }
 
+        // 所有一级分类都展示，按图书数降序（数量相同按 id 升序）
         List<Map<String, Object>> catDist = new ArrayList<>();
-        for (Map.Entry<Long, Long> entry : rootCount.entrySet()) {
-            Category rootCat = allCategories.stream()
-                    .filter(c -> c.getId().equals(entry.getKey())).findFirst().orElse(null);
-            if (rootCat == null) continue;
-            long count = entry.getValue();
+        for (Category rootCat : allCategories) {
+            if (rootCat.getLevel() != 1) continue;
+            long count = rootCount.getOrDefault(rootCat.getId(), 0L);
             Map<String, Object> item = new HashMap<>();
             item.put("name", rootCat.getName());
             item.put("count", count);
             item.put("percentage", totalBooks > 0 ? Math.round(count * 100.0 / totalBooks * 10) / 10.0 : 0);
             catDist.add(item);
         }
+        catDist.sort(Comparator
+                .comparingLong((Map<String, Object> m) -> ((Number) m.get("count")).longValue())
+                .reversed()
+                .thenComparing(m -> String.valueOf(m.get("name"))));
 
         List<Map<String, Object>> monthlyNew = new ArrayList<>();
         for (int i = 5; i >= 0; i--) {
@@ -205,6 +266,10 @@ public class StatisticsService {
     }
 
     public Map<String, Object> getReaderStats() {
+        return redisCacheService.getOrCompute("stat:readers", this::computeReaderStats);
+    }
+
+    private Map<String, Object> computeReaderStats() {
         long totalReaders = readerMapper.selectCount(null);
         LocalDate monthAgo = LocalDate.now().minusDays(30);
         long activeReaders = borrowRecordMapper.selectCount(

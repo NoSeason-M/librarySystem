@@ -29,6 +29,7 @@ public class BorrowService {
     private final ReservationMapper reservationMapper;
     private final NotificationMapper notificationMapper;
     private final SysConfigMapper configMapper;
+    private final RedisCacheService redisCacheService;
 
     // ==================== Reader-facing ====================
 
@@ -308,6 +309,7 @@ public class BorrowService {
         result.put("failCount", barcodes.size() - successCount);
         result.put("records", records);
         result.put("failDetails", failDetails);
+        invalidateCache();
         return result;
     }
 
@@ -454,7 +456,7 @@ public class BorrowService {
                         // Mark as ready and assign this copy
                         nextRes.setStatus("ready");
                         nextRes.setBookCopyId(copy.getId());
-                        nextRes.setExpireDate(LocalDateTime.now().plusHours(48));
+                        nextRes.setExpireDate(LocalDateTime.now().plusHours(getConfigInt("reservation.keep_hours", 24)));
                         reservationMapper.updateById(nextRes);
 
                         // Set copy as reserved
@@ -498,6 +500,7 @@ public class BorrowService {
 
         Map<String, Object> result = new HashMap<>();
         result.put("records", records);
+        invalidateCache();
         return result;
     }
 
@@ -566,10 +569,21 @@ public class BorrowService {
         result.put("oldDueDate", oldDueDate != null ? oldDueDate.toString() : "");
         result.put("newDueDate", newDueDate.toString());
         result.put("renewCount", record.getRenewCount());
+        invalidateCache();
         return result;
     }
 
     // ==================== Helpers ====================
+
+    /**
+     * Drop cached hot-book lists and statistics on any circulation write.
+     * (Borrow/return changes borrowCount, available copies and borrow/return
+     * counters — everything the hot-book and stat caches derive from.)
+     */
+    private void invalidateCache() {
+        redisCacheService.deleteByPrefix("books:");
+        redisCacheService.deleteByPrefix("stat:");
+    }
 
     private int getConfigInt(String key, int defaultValue) {
         SysConfig config = configMapper.selectOne(

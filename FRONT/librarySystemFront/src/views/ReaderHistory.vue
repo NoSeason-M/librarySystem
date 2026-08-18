@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { getBorrowHistory } from '../api/borrow'
 
 const loading = ref(true)
+const errorMsg = ref('')
 const activeFilter = ref('30')
 const startDate = ref('')
 const endDate = ref('')
@@ -15,47 +16,81 @@ const timeFilters = [
   { key: 'all', label: '全部' },
 ]
 
-onMounted(async () => {
-  const end = new Date()
-  const start = new Date()
-  start.setDate(start.getDate() - 30)
-  startDate.value = start.toISOString().slice(0, 10)
-  endDate.value = end.toISOString().slice(0, 10)
+// ---------- date helpers ----------
+function fmtDate(d: Date): string {
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
 
+function daysAgo(n: number): string {
+  const d = new Date()
+  d.setDate(d.getDate() - n)
+  return fmtDate(d)
+}
+
+// ---------- load ----------
+async function loadHistory() {
+  loading.value = true
+  errorMsg.value = ''
   const readerNo = localStorage.getItem('readerNo') || 'RD20260001'
   try {
-    historyList.value = await getBorrowHistory(readerNo, startDate.value, endDate.value)
-  } catch {
-    historyList.value = getDemoHistory()
+    historyList.value = await getBorrowHistory(
+      readerNo,
+      startDate.value || undefined,
+      endDate.value || undefined,
+    )
+  } catch (err: any) {
+    errorMsg.value = err?.message || '加载借阅历史失败，请稍后重试'
+    historyList.value = []
   } finally {
     loading.value = false
   }
-})
-
-function getDemoHistory() {
-  return [
-    { bookTitle: '三体', barcode: '9787536692930-002', borrowDate: '2026-06-01', dueDate: '2026-06-30', returnDate: '2026-06-25', status: '已归还' },
-    { bookTitle: '围城', barcode: '9787020024759-001', borrowDate: '2026-05-10', dueDate: '2026-06-09', returnDate: '2026-06-12', status: '逾期归还' },
-    { bookTitle: '人类简史', barcode: '9787508660752-002', borrowDate: '2026-04-01', dueDate: '2026-04-30', returnDate: '2026-04-28', status: '已归还' },
-    { bookTitle: '深入理解Java虚拟机', barcode: '9787111641247-003', borrowDate: '2026-03-15', dueDate: '2026-04-14', returnDate: '2026-04-10', status: '已归还' },
-  ]
 }
 
 function selectFilter(key: string) {
   activeFilter.value = key
+  if (key === 'all') {
+    startDate.value = ''
+    endDate.value = ''
+  } else {
+    startDate.value = daysAgo(Number(key))
+    endDate.value = fmtDate(new Date())
+  }
+  loadHistory()
 }
+
+function onDateChange() {
+  // 手动修改起止日期 → 视为自定义范围，取消预设标签高亮
+  activeFilter.value = 'custom'
+  loadHistory()
+}
+
+// ---------- computed stats ----------
+const stats = computed(() => {
+  const total = historyList.value.length
+  const returned = historyList.value.filter(i => i.status === '已归还').length
+  const overdue = historyList.value.filter(i => i.status === '逾期归还').length
+  return { total, returned, overdue }
+})
 
 function statusColor(status: string): string {
   if (status === '已归还') return 'var(--success,#34D399)'
   if (status === '逾期归还') return 'var(--warning,#FBBF24)'
-  return 'var(--text-secondary,#666)'
+  return 'var(--text-secondary,#5A6478)'
 }
+
+onMounted(() => {
+  startDate.value = daysAgo(30)
+  endDate.value = fmtDate(new Date())
+  loadHistory()
+})
 </script>
 
 <template>
   <div class="history-page">
     <div class="page-header">
-      <h1 class="page-title">借阅历史</h1>
     </div>
 
     <div v-if="loading" class="loading-msg">加载中...</div>
@@ -73,28 +108,30 @@ function statusColor(status: string): string {
         </div>
         <div class="date-range">
           <div class="date-box">
-            <input v-model="startDate" type="date" class="date-input" />
+            <input v-model="startDate" type="date" class="date-input" @change="onDateChange" />
           </div>
           <span class="date-sep">—</span>
           <div class="date-box">
-            <input v-model="endDate" type="date" class="date-input" />
+            <input v-model="endDate" type="date" class="date-input" @change="onDateChange" />
           </div>
         </div>
       </div>
+
+      <div v-if="errorMsg" class="error-banner">{{ errorMsg }}</div>
 
       <!-- Stats -->
       <div class="stats-row">
         <div class="stat-card">
           <span class="stat-label">总借阅</span>
-          <span class="stat-value stat-value--accent">15<span class="stat-unit">本</span></span>
+          <span class="stat-value stat-value--accent">{{ stats.total }}<span class="stat-unit">本</span></span>
         </div>
         <div class="stat-card">
           <span class="stat-label">总归还</span>
-          <span class="stat-value stat-value--success">14<span class="stat-unit">本</span></span>
+          <span class="stat-value stat-value--success">{{ stats.returned }}<span class="stat-unit">本</span></span>
         </div>
         <div class="stat-card">
           <span class="stat-label">总逾期</span>
-          <span class="stat-value stat-value--danger">1<span class="stat-unit">次</span></span>
+          <span class="stat-value stat-value--danger">{{ stats.overdue }}<span class="stat-unit">次</span></span>
         </div>
       </div>
 
@@ -126,31 +163,31 @@ function statusColor(status: string): string {
 <style scoped>
 .history-page { display: flex; flex-direction: column; gap: 28px; padding: 8px 0; }
 .page-header { display: flex; justify-content: space-between; align-items: center; }
-.page-title { font-family: var(--font-sans,Inter); font-size: 24px; font-weight: 700; color: var(--text-primary,#1A1A1A); margin: 0; }
-.loading-msg { padding: 40px; text-align: center; color: var(--text-muted,#888); font-size: 14px; }
+.page-title { font-family: var(--font-sans,Inter); font-size: 24px; font-weight: 700; color: var(--text-primary,#1A1F36); margin: 0; }
+.loading-msg { padding: 40px; text-align: center; color: var(--text-muted,#8A93A6); font-size: 14px; }
 .filter-row { display: flex; align-items: center; gap: 12px; }
-.filter-label { font-family: var(--font-sans,Inter); font-size: 13px; font-weight: 500; color: var(--text-secondary,#666); }
-.filter-tabs { display: flex; gap: 4px; background: var(--bg-primary,#FFF); border-radius: 10px; border: 1px solid var(--border,#E5E7EB); padding: 3px; }
-.filter-tab { padding: 8px 14px; border-radius: 8px; font-family: var(--font-sans,Inter); font-size: 12px; font-weight: 500; color: var(--text-secondary,#666); cursor: pointer; transition: all 0.15s; }
-.filter-tab--active { background: var(--accent,#4A9FD8); color: var(--text-inverse,#FFF); font-weight: 600; }
+.filter-label { font-family: var(--font-sans,Inter); font-size: 13px; font-weight: 500; color: var(--text-secondary,#5A6478); }
+.filter-tabs { display: flex; gap: 4px; background: var(--bg-primary,#FFF); border-radius: 10px; border: 1px solid var(--border,#E0E4EE); padding: 3px; }
+.filter-tab { padding: 8px 14px; border-radius: var(--button-radius,999px); font-family: var(--font-sans,Inter); font-size: 12px; font-weight: 500; color: var(--text-secondary,#5A6478); cursor: pointer; transition: all 0.15s; }
+.filter-tab--active { background: var(--accent,#6366F1); color: var(--text-inverse,#FFF); font-weight: 600; }
 .date-range { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-.date-box { padding: 8px 12px; border-radius: var(--input-radius,12px); background: var(--bg-primary,#FFF); border: 1.5px solid var(--border,#E5E7EB); }
-.date-input { background: transparent; border: none; outline: none; font-family: var(--font-sans,Inter); font-size: 12px; color: var(--text-secondary,#666); width: 110px; }
-.date-sep { color: var(--text-muted,#888); font-size: 14px; }
+.date-box { padding: 8px 12px; border-radius: var(--input-radius,12px); background: var(--bg-primary,#FFF); border: 1.5px solid var(--border,#E0E4EE); }
+.date-input { background: transparent; border: none; outline: none; font-family: var(--font-sans,Inter); font-size: 12px; color: var(--text-secondary,#5A6478); width: 110px; }
+.date-sep { color: var(--text-muted,#8A93A6); font-size: 14px; }
+.error-banner { padding: 10px 14px; border-radius: 10px; background: rgba(248,113,113,0.1); border: 1px solid var(--danger,#F87171); color: var(--danger,#F87171); font-size: 13px; }
 .stats-row { display: flex; gap: 16px; }
-.stat-card { flex: 1; padding: 20px; background: var(--bg-primary,#FFF); border-radius: var(--card-radius,16px); border: 1px solid var(--border,#E5E7EB); display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.stat-label { font-family: var(--font-sans,Inter); font-size: 12px; color: var(--text-muted,#888); }
+.stat-card { flex: 1; padding: 20px; background: linear-gradient(180deg, var(--card-bg-top, #E2E5EC) 0%, var(--card-bg-bottom, #EDEFF5) 100%); border-radius: var(--card-radius,16px); border: 1px solid var(--card-border, #F7FAFF); box-shadow: none; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.stat-label { font-family: var(--font-sans,Inter); font-size: 12px; color: var(--text-muted,#8A93A6); }
 .stat-value { font-family: var(--font-mono,'Geist Mono',monospace); font-size: 28px; font-weight: 700; }
-.stat-value--accent { color: var(--accent,#4A9FD8); }
+.stat-value--accent { color: var(--accent,#6366F1); }
 .stat-value--danger { color: var(--danger,#F87171); }
 .stat-value--success { color: var(--success,#34D399); }
 .stat-unit { font-family: var(--font-sans,Inter); font-size: 14px; font-weight: 400; margin-left: 2px; }
-.table { background: var(--bg-primary,#FFF); border-radius: var(--card-radius,16px); border: 1px solid var(--border,#E5E7EB); display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
-.table-head { display: flex; padding: 12px 20px; background: var(--bg-secondary,#F7F8FA); }
-.th { font-family: var(--font-sans,Inter); font-size: 12px; font-weight: 600; color: var(--text-muted,#888); flex-shrink: 0; }
-.table-row { display: flex; padding: 12px 20px; align-items: center; border-top: 0.5px solid var(--border,#E5E7EB); }
-.table-empty { padding: 40px; text-align: center; color: var(--text-muted,#888); font-size: 13px; }
-.td { font-family: var(--font-sans,Inter); font-size: 12px; color: var(--text-secondary,#666); flex-shrink: 0; }
-.td--title { font-weight: 500; color: var(--text-primary,#1A1A1A); }
-.td--mono { font-family: var(--font-mono,'Geist Mono',monospace); }
-</style>
+.table { background: linear-gradient(180deg, var(--card-bg-top, #E2E5EC) 0%, var(--card-bg-bottom, #EDEFF5) 100%); border-radius: var(--card-radius,16px); border: 1px solid var(--card-border, #F7FAFF); box-shadow: none; display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
+.table-head { display: flex; padding: 12px 20px; background: var(--bg-secondary,#F3F5FA); }
+.th { font-family: var(--font-sans,Inter); font-size: 12px; font-weight: 600; color: var(--text-muted,#8A93A6); flex-shrink: 0; }
+.table-row { display: flex; padding: 12px 20px; align-items: center; border-top: 0.5px solid var(--border,#E0E4EE); }
+.table-empty { padding: 40px; text-align: center; color: var(--text-muted,#8A93A6); font-size: 13px; }
+.td { font-family: var(--font-sans,Inter); font-size: 12px; color: var(--text-secondary,#5A6478); flex-shrink: 0; }
+.td--title { font-weight: 500; color: var(--text-primary,#1A1F36); }
+.td--mono { font-family: var(--font-mono,'Geist Mono',monospace); }</style>

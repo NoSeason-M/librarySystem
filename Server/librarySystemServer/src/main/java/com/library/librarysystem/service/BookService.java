@@ -35,9 +35,16 @@ public class BookService {
     private final CategoryMapper categoryMapper;
     private final LocationMapper locationMapper;
     private final PublisherMapper publisherMapper;
+    private final RedisCacheService redisCacheService;
 
     @Value("${app.upload-dir:${user.dir}/uploads}")
     private String uploadDir;
+
+    /** 图书相关写操作后失效缓存（热门榜 / 新书 / 统计） */
+    private void invalidateCache() {
+        redisCacheService.deleteByPrefix("books:");
+        redisCacheService.deleteByPrefix("stat:");
+    }
 
     // ==================== Admin CRUD ====================
 
@@ -117,6 +124,7 @@ public class BookService {
             bookInfoMapper.updateById(book);
         }
 
+        invalidateCache();
         return book.getId();
     }
 
@@ -151,6 +159,7 @@ public class BookService {
         if (req.containsKey("summary")) book.setSummary((String) req.get("summary"));
         if (req.containsKey("readUrl")) book.setReadUrl((String) req.get("readUrl"));
         bookInfoMapper.updateById(book);
+        invalidateCache();
     }
 
     @Transactional
@@ -159,6 +168,7 @@ public class BookService {
         if (book == null) throw new BusinessException("Book not found");
         bookInfoMapper.deleteById(id);
         bookCopyMapper.delete(new LambdaQueryWrapper<BookCopy>().eq(BookCopy::getBookId, id));
+        invalidateCache();
     }
 
     // ==================== Copy Management ====================
@@ -198,6 +208,7 @@ public class BookService {
             Location loc = locationMapper.selectById(copy.getLocationId());
             result.put("locationName", loc != null ? loc.getName() : null);
         }
+        invalidateCache();
         return result;
     }
 
@@ -218,6 +229,7 @@ public class BookService {
             book.setAvailableCopies(Math.max(0, (book.getAvailableCopies() != null ? book.getAvailableCopies() : 1) - 1));
             bookInfoMapper.updateById(book);
         }
+        invalidateCache();
     }
 
     // ==================== Cover Upload ====================
@@ -250,6 +262,7 @@ public class BookService {
 
         book.setCoverUrl(relativePath);
         bookInfoMapper.updateById(book);
+        invalidateCache();
 
         return relativePath;
     }
@@ -423,16 +436,19 @@ public class BookService {
     }
 
     public List<Map<String, Object>> getHotBooks(int limit) {
-        return bookInfoMapper.selectList(new LambdaQueryWrapper<BookInfo>().eq(BookInfo::getStatus, 1)
-                .orderByDesc(BookInfo::getBorrowCount).last("LIMIT " + limit))
-                .stream().map(this::toBookItem).collect(Collectors.toList());
+        return redisCacheService.getOrCompute("books:hot:" + limit, () ->
+                bookInfoMapper.selectList(new LambdaQueryWrapper<BookInfo>().eq(BookInfo::getStatus, 1)
+                        .orderByDesc(BookInfo::getBorrowCount).last("LIMIT " + limit))
+                        .stream().map(this::toBookItem).collect(Collectors.toList()));
     }
 
     public List<Map<String, Object>> getNewArrivals(int days, int limit) {
-        LocalDateTime since = LocalDateTime.now().minusDays(days);
-        return bookInfoMapper.selectList(new LambdaQueryWrapper<BookInfo>().eq(BookInfo::getStatus, 1)
-                        .ge(BookInfo::getCreateTime, since).orderByDesc(BookInfo::getCreateTime).last("LIMIT " + limit))
-                .stream().map(this::toBookItem).collect(Collectors.toList());
+        return redisCacheService.getOrCompute("books:new:" + days + ":" + limit, () -> {
+            LocalDateTime since = LocalDateTime.now().minusDays(days);
+            return bookInfoMapper.selectList(new LambdaQueryWrapper<BookInfo>().eq(BookInfo::getStatus, 1)
+                            .ge(BookInfo::getCreateTime, since).orderByDesc(BookInfo::getCreateTime).last("LIMIT " + limit))
+                    .stream().map(this::toBookItem).collect(Collectors.toList());
+        });
     }
 
     // ==================== Private helpers ====================

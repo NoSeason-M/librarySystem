@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { searchBooks, getCategoryTree, getHotBooks } from '../api/books'
 import http from '../api/index'
 import type { BookItem } from '../api/books'
 import NotifBell from '../components/NotifBell.vue'
 import AppLogo from '../components/AppLogo.vue'
+import UserMenu from '../components/UserMenu.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -56,6 +57,49 @@ const suggestions = ref<BookItem[]>([])
 const hasResults = computed(() => books.value.length > 0)
 const emptyKeyword = computed(() => !keyword.value && !filters.value.author && !filters.value.isbn)
 
+// ---------- URL <-> state sync ----------
+let urlBusy = false
+
+function applyQuery(q: Record<string, any>) {
+  keyword.value = (q.keyword as string) || ''
+  filters.value.author = (q.author as string) || ''
+  filters.value.isbn = (q.isbn as string) || ''
+  filters.value.categoryId = q.categoryId ? Number(q.categoryId) : undefined
+  filters.value.publisherId = q.publisherId ? Number(q.publisherId) : undefined
+  filters.value.language = (q.language as string) || ''
+  filters.value.yearStart = (q.yearStart as string) || ''
+  filters.value.yearEnd = (q.yearEnd as string) || ''
+  filters.value.availableOnly = q.availableOnly === 'true'
+  currentSort.value = (q.sort as string) || 'borrow_count_desc'
+  currentPage.value = 1
+  doSearch()
+}
+
+function buildQuery(): Record<string, any> {
+  const q: Record<string, any> = {}
+  if (keyword.value) q.keyword = keyword.value
+  if (filters.value.author) q.author = filters.value.author
+  if (filters.value.isbn) q.isbn = filters.value.isbn
+  if (filters.value.categoryId) q.categoryId = filters.value.categoryId
+  if (filters.value.publisherId) q.publisherId = filters.value.publisherId
+  if (filters.value.language) q.language = filters.value.language
+  if (filters.value.yearStart) q.yearStart = filters.value.yearStart
+  if (filters.value.yearEnd) q.yearEnd = filters.value.yearEnd
+  if (filters.value.availableOnly) q.availableOnly = 'true'
+  return q
+}
+
+function pushUrl() {
+  urlBusy = true
+  router.replace({ query: buildQuery() }).then(() => { urlBusy = false })
+}
+
+// 外部导航（首页点分类卡 / 浏览器前进后退）→ 同步状态并重新搜索；内部 pushUrl 写入时跳过
+watch(() => route.query, (q) => {
+  if (urlBusy) return
+  applyQuery(q)
+})
+
 onMounted(async () => {
   // Load dropdown data
   await Promise.all([
@@ -63,17 +107,8 @@ onMounted(async () => {
     loadPublishers(),
   ])
 
-  // Read query params from URL
-  const q = route.query
-  if (q.keyword) keyword.value = q.keyword as string
-  if (q.author) filters.value.author = q.author as string
-  if (q.isbn) filters.value.isbn = q.isbn as string
-  if (q.categoryId) filters.value.categoryId = Number(q.categoryId)
-  if (q.publisherId) filters.value.publisherId = Number(q.publisherId)
-  if (q.language) filters.value.language = q.language as string
-  if (q.sort) currentSort.value = q.sort as string
-
-  doSearch()
+  // Read query params from URL (categoryId / availableOnly 等)
+  applyQuery(route.query)
 })
 
 async function loadCategories() {
@@ -152,13 +187,13 @@ async function loadSuggestions() {
 function onSearch() {
   currentPage.value = 1
   doSearch()
-  // Update URL with query params
-  router.replace({ query: { ...route.query, keyword: keyword.value || undefined } })
+  pushUrl()
 }
 
 function onSortChange() {
   currentPage.value = 1
   doSearch()
+  pushUrl()
 }
 
 function toggleFilters() {
@@ -199,6 +234,23 @@ function goHome() {
   router.push('/home')
 }
 
+// 当前生效的分类筛选（用于页面上可见的分类标签）
+const activeCategoryName = computed(() => {
+  if (!filters.value.categoryId) return ''
+  return categories.value.find(c => c.id === filters.value.categoryId)?.name || ''
+})
+
+function clearCategoryFilter() {
+  filters.value.categoryId = undefined
+  currentPage.value = 1
+  doSearch()
+  pushUrl()
+}
+
+function goToCategories() {
+  router.push({ path: '/home', query: { scrollTo: 'categories' } })
+}
+
 // Pagination
 const pageNumbers = computed(() => {
   const p: (number | string)[] = []
@@ -232,14 +284,14 @@ function goPage(page: number | string) {
       <span class="nav__logo" @click="goHome"><AppLogo /> LibraryOS</span>
       <div class="nav__links">
         <span class="nav__link" @click="goHome">首页</span>
-        <span class="nav__link nav__link--active">搜索</span>
-        <span class="nav__link" @click="goHome">分类</span>
-        <span class="nav__link" @click="goToDashboard">我的</span>
+        <span class="nav__link" @click="goToCategories">分类</span>
+        <span class="nav__link nav__link--active">浏览</span>
+        <span class="nav__link" @click="goToDashboard">个人中心</span>
       </div>
       <div class="nav__user">
         <NotifBell />
         <span class="nav__username">{{ realName }}</span>
-        <div class="nav__avatar" @click="goToDashboard">{{ userInitials }}</div>
+        <UserMenu :initials="userInitials" />
       </div>
     </nav>
 
@@ -262,15 +314,21 @@ function goPage(page: number | string) {
           :title="showFilters ? '收起筛选' : '展开筛选'"
         >
           <span v-if="hasActiveFilters()" class="filter-dot"></span>
-          ⏳
+          筛选
         </button>
       </div>
 
       <!-- Sort & Result count -->
       <div class="search-meta">
-        <span class="result-count" v-if="!loading">
-          {{ total > 0 ? `共找到 ${total} 本书` : '' }}
-        </span>
+        <div class="search-meta-left">
+          <span class="result-count" v-if="!loading">
+            {{ total > 0 ? `共找到 ${total} 本书` : '' }}
+          </span>
+          <span v-if="activeCategoryName" class="category-chip">
+            <span class="category-chip-icon">📖</span>{{ activeCategoryName }}
+            <span class="category-chip-x" @click="clearCategoryFilter" title="清除分类筛选">×</span>
+          </span>
+        </div>
         <div class="sort-group">
           <label class="sort-label">排序：</label>
           <select v-model="currentSort" @change="onSortChange" class="sort-select">
@@ -360,11 +418,11 @@ function goPage(page: number | string) {
             <p class="book-author" :title="book.author">{{ book.author }}</p>
             <p class="book-publisher" v-if="book.publisherName">{{ book.publisherName }}</p>
             <div class="book-meta">
-              <span class="book-tag book-tag--rating">★ {{ book.rating ?? '—' }}</span>
+              <span class="book-tag book-tag--rating">评分 {{ book.rating ?? '—' }}</span>
               <span :class="['book-tag', book.availableCopies > 0 ? 'book-tag--available' : 'book-tag--unavailable']">
-                {{ book.availableCopies }}/{{ book.totalCopies }}
+                可借 {{ book.availableCopies }}/{{ book.totalCopies }}
               </span>
-              <span class="book-tag book-tag--borrow">📚 {{ book.borrowCount }}</span>
+              <span class="book-tag book-tag--borrow">借阅 {{ book.borrowCount }} 次</span>
             </div>
           </div>
         </div>
@@ -436,7 +494,7 @@ function goPage(page: number | string) {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--bg-secondary, #F7F8FA);
+  background: var(--bg-page, #F3F5FA);
 }
 
 /* ===== Nav Bar ===== */
@@ -445,7 +503,7 @@ function goPage(page: number | string) {
   align-items: center;
   gap: 32px;
   padding: 16px 40px;
-  background: var(--bg-primary, #FFFFFF);
+  background: var(--bg-page, #E4E7F0);
   height: 68px;
   flex-shrink: 0;
 }
@@ -454,7 +512,7 @@ function goPage(page: number | string) {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 20px;
   font-weight: 700;
-  color: var(--text-primary, #1A1A1A);
+  color: var(--text-primary, #1A1F36);
   cursor: pointer;
 }
 
@@ -467,14 +525,14 @@ function goPage(page: number | string) {
 .nav__link {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 14px;
-  color: var(--text-secondary, #666666);
+  color: var(--text-secondary, #5A6478);
   cursor: pointer;
   transition: color 0.15s;
 }
 
 .nav__link:hover,
 .nav__link--active {
-  color: var(--accent, #4A9FD8);
+  color: var(--accent, #6366F1);
 }
 
 .nav__user {
@@ -487,21 +545,21 @@ function goPage(page: number | string) {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 13px;
   font-weight: 500;
-  color: var(--text-secondary, #666);
+  color: var(--text-secondary, #5A6478);
 }
 
 .nav__avatar {
   width: 36px;
   height: 36px;
   border-radius: 999px;
-  background: var(--accent-light, #E8F4FD);
+  background: var(--accent-light, #E0E7FF);
   display: flex;
   align-items: center;
   justify-content: center;
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 13px;
   font-weight: 600;
-  color: var(--accent, #4A9FD8);
+  color: var(--accent, #6366F1);
   flex-shrink: 0;
   cursor: pointer;
 }
@@ -524,12 +582,12 @@ function goPage(page: number | string) {
   padding: 4px 6px 4px 20px;
   border-radius: 999px;
   background: var(--bg-primary, #FFFFFF);
-  border: 1.5px solid var(--border, #E5E7EB);
+  border: 1.5px solid var(--border, #E0E4EE);
   transition: border-color 0.15s;
 }
 
 .search-bar:focus-within {
-  border-color: var(--accent, #4A9FD8);
+  border-color: var(--accent, #6366F1);
 }
 
 .search-icon {
@@ -552,17 +610,17 @@ function goPage(page: number | string) {
   outline: none;
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 14px;
-  color: var(--text-primary, #1A1A1A);
+  color: var(--text-primary, #1A1F36);
 }
 
 .search-input::placeholder {
-  color: var(--text-muted, #888888);
+  color: var(--text-muted, #8A93A6);
 }
 
 .search-btn {
   padding: 10px 20px;
   border-radius: 999px;
-  background: var(--accent, #4A9FD8);
+  background: var(--accent, #6366F1);
   color: var(--text-inverse, #FFFFFF);
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 13px;
@@ -579,12 +637,15 @@ function goPage(page: number | string) {
 }
 
 .filter-toggle {
-  width: 40px;
   height: 40px;
+  padding: 0 16px;
   border-radius: 999px;
-  border: none;
-  background: transparent;
-  font-size: 18px;
+  border: 1px solid var(--border, #E0E4EE);
+  background: var(--bg-primary, #FFFFFF);
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary, #5A6478);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -594,9 +655,14 @@ function goPage(page: number | string) {
   flex-shrink: 0;
 }
 
-.filter-toggle:hover,
+.filter-toggle:hover {
+  background: var(--accent-light, #E0E7FF);
+}
+
 .filter-toggle--active {
-  background: var(--accent-light, #E8F4FD);
+  background: var(--accent-light, #E0E7FF);
+  color: var(--accent, #6366F1);
+  border-color: var(--accent, #6366F1);
 }
 
 .filter-dot {
@@ -619,7 +685,48 @@ function goPage(page: number | string) {
 .result-count {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 13px;
-  color: var(--text-muted, #888);
+  color: var(--text-muted, #8A93A6);
+}
+
+.search-meta-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.category-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 10px;
+  border-radius: 999px;
+  background: var(--accent-light, #E0E7FF);
+  color: var(--accent, #6366F1);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.category-chip-icon {
+  font-size: 12px;
+  line-height: 1;
+}
+
+.category-chip-x {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+  background: rgba(99, 102, 241, 0.15);
+  transition: background 0.15s;
+}
+
+.category-chip-x:hover {
+  background: rgba(99, 102, 241, 0.3);
 }
 
 .sort-group {
@@ -631,32 +738,32 @@ function goPage(page: number | string) {
 .sort-label {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 13px;
-  color: var(--text-secondary, #666);
+  color: var(--text-secondary, #5A6478);
 }
 
 .sort-select {
   padding: 6px 12px;
   border-radius: 8px;
-  border: 1px solid var(--border, #E5E7EB);
+  border: 1px solid var(--border, #E0E4EE);
   background: var(--bg-primary, #FFF);
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 13px;
-  color: var(--text-primary, #1A1A1A);
+  color: var(--text-primary, #1A1F36);
   cursor: pointer;
   outline: none;
 }
 
 .sort-select:focus {
-  border-color: var(--accent, #4A9FD8);
+  border-color: var(--accent, #6366F1);
 }
 
 /* ===== Filters Panel ===== */
 .filters-panel {
   margin: 0 80px;
   padding: 20px;
-  background: var(--bg-primary, #FFF);
+  background: linear-gradient(180deg, var(--card-bg-top, #E2E5EC) 0%, var(--card-bg-bottom, #EDEFF5) 100%);
   border-radius: var(--card-radius, 16px);
-  border: 1px solid var(--border, #E5E7EB);
+  border: 1px solid var(--card-border, #F7FAFF); box-shadow: none;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -698,35 +805,35 @@ function goPage(page: number | string) {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 12px;
   font-weight: 500;
-  color: var(--text-secondary, #666);
+  color: var(--text-secondary, #5A6478);
 }
 
 .filter-input {
   padding: 10px 14px;
   border-radius: var(--input-radius, 12px);
-  border: 1px solid var(--border, #E5E7EB);
-  background: var(--bg-secondary, #F7F8FA);
+  border: 1px solid var(--border, #E0E4EE);
+  background: var(--bg-secondary, #F3F5FA);
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 13px;
-  color: var(--text-primary, #1A1A1A);
+  color: var(--text-primary, #1A1F36);
   outline: none;
   transition: border-color 0.15s;
   width: 100%;
 }
 
 .filter-input:focus {
-  border-color: var(--accent, #4A9FD8);
+  border-color: var(--accent, #6366F1);
   background: var(--bg-primary, #FFF);
 }
 
 .filter-select {
   padding: 10px 14px;
   border-radius: var(--input-radius, 12px);
-  border: 1px solid var(--border, #E5E7EB);
-  background: var(--bg-secondary, #F7F8FA);
+  border: 1px solid var(--border, #E0E4EE);
+  background: var(--bg-secondary, #F3F5FA);
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 13px;
-  color: var(--text-primary, #1A1A1A);
+  color: var(--text-primary, #1A1F36);
   outline: none;
   cursor: pointer;
   transition: border-color 0.15s;
@@ -734,7 +841,7 @@ function goPage(page: number | string) {
 }
 
 .filter-select:focus {
-  border-color: var(--accent, #4A9FD8);
+  border-color: var(--accent, #6366F1);
   background: var(--bg-primary, #FFF);
 }
 
@@ -745,7 +852,7 @@ function goPage(page: number | string) {
 }
 
 .year-sep {
-  color: var(--text-muted, #888);
+  color: var(--text-muted, #8A93A6);
   font-size: 14px;
   flex-shrink: 0;
 }
@@ -756,7 +863,7 @@ function goPage(page: number | string) {
   gap: 8px;
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 13px;
-  color: var(--text-primary, #1A1A1A);
+  color: var(--text-primary, #1A1F36);
   cursor: pointer;
   padding: 10px 0;
 }
@@ -764,7 +871,7 @@ function goPage(page: number | string) {
 .filter-checkbox {
   width: 16px;
   height: 16px;
-  accent-color: var(--accent, #4A9FD8);
+  accent-color: var(--accent, #6366F1);
 }
 
 .filter-actions {
@@ -775,7 +882,7 @@ function goPage(page: number | string) {
 
 .btn-clear {
   padding: 8px 16px;
-  border-radius: 8px;
+  border-radius: var(--button-radius,999px);
   border: none;
   background: transparent;
   font-family: var(--font-sans, 'Inter', sans-serif);
@@ -804,7 +911,7 @@ function goPage(page: number | string) {
   flex-direction: column;
   align-items: center;
   gap: 16px;
-  color: var(--text-muted, #888);
+  color: var(--text-muted, #8A93A6);
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 14px;
 }
@@ -813,8 +920,8 @@ function goPage(page: number | string) {
   width: 32px;
   height: 32px;
   border-radius: 999px;
-  border: 2px solid var(--border, #E5E7EB);
-  border-top-color: var(--accent, #4A9FD8);
+  border: 2px solid var(--border, #E0E4EE);
+  border-top-color: var(--accent, #6366F1);
   animation: spin 0.8s linear infinite;
 }
 
@@ -835,9 +942,9 @@ function goPage(page: number | string) {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  background: var(--bg-primary, #FFFFFF);
+  background: linear-gradient(180deg, var(--card-bg-top, #E2E5EC) 0%, var(--card-bg-bottom, #EDEFF5) 100%);
   border-radius: var(--card-radius, 16px);
-  border: 1px solid var(--border, #E5E7EB);
+  border: 1px solid var(--card-border, #F7FAFF); box-shadow: none;
   overflow: hidden;
   cursor: pointer;
   transition: box-shadow 0.15s, transform 0.15s;
@@ -850,7 +957,7 @@ function goPage(page: number | string) {
 
 .book-cover {
   height: 160px;
-  background: var(--accent-light, #E8F4FD);
+  background: var(--accent-light, #E0E7FF);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -873,7 +980,7 @@ function goPage(page: number | string) {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 14px;
   font-weight: 600;
-  color: var(--text-primary, #1A1A1A);
+  color: var(--text-primary, #1A1F36);
   margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -883,7 +990,7 @@ function goPage(page: number | string) {
 .book-author {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 12px;
-  color: var(--text-secondary, #666666);
+  color: var(--text-secondary, #5A6478);
   margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -893,7 +1000,7 @@ function goPage(page: number | string) {
 .book-publisher {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 11px;
-  color: var(--text-muted, #888);
+  color: var(--text-muted, #8A93A6);
   margin: 0;
 }
 
@@ -929,8 +1036,8 @@ function goPage(page: number | string) {
 }
 
 .book-tag--borrow {
-  background: var(--accent-light, #E8F4FD);
-  color: var(--accent, #4A9FD8);
+  background: var(--accent-light, #E0E7FF);
+  color: var(--accent, #6366F1);
 }
 
 /* ===== Empty State ===== */
@@ -952,32 +1059,32 @@ function goPage(page: number | string) {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 20px;
   font-weight: 600;
-  color: var(--text-primary, #1A1A1A);
+  color: var(--text-primary, #1A1F36);
   margin: 0;
 }
 
 .empty-desc {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 14px;
-  color: var(--text-secondary, #666);
+  color: var(--text-secondary, #5A6478);
   margin: 0;
 }
 
 .btn-clear-empty {
   padding: 8px 20px;
-  border-radius: 8px;
-  border: 1px solid var(--border, #E5E7EB);
+  border-radius: var(--button-radius,999px);
+  border: 1px solid var(--border, #E0E4EE);
   background: var(--bg-primary, #FFF);
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 13px;
-  color: var(--accent, #4A9FD8);
+  color: var(--accent, #6366F1);
   cursor: pointer;
   transition: all 0.15s;
 }
 
 .btn-clear-empty:hover {
-  background: var(--accent-light, #E8F4FD);
-  border-color: var(--accent, #4A9FD8);
+  background: var(--accent-light, #E0E7FF);
+  border-color: var(--accent, #6366F1);
 }
 
 /* Suggestions */
@@ -994,7 +1101,7 @@ function goPage(page: number | string) {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 16px;
   font-weight: 600;
-  color: var(--text-primary, #1A1A1A);
+  color: var(--text-primary, #1A1F36);
   margin: 0;
   text-align: left;
 }
@@ -1010,9 +1117,9 @@ function goPage(page: number | string) {
   align-items: center;
   gap: 12px;
   padding: 14px;
-  background: var(--bg-primary, #FFF);
+  background: linear-gradient(180deg, var(--card-bg-top, #E2E5EC) 0%, var(--card-bg-bottom, #EDEFF5) 100%);
   border-radius: 12px;
-  border: 1px solid var(--border, #E5E7EB);
+  border: 1px solid var(--card-border, #F7FAFF); box-shadow: none;
   cursor: pointer;
   transition: box-shadow 0.15s;
   text-align: left;
@@ -1031,7 +1138,7 @@ function goPage(page: number | string) {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 13px;
   font-weight: 600;
-  color: var(--text-primary, #1A1A1A);
+  color: var(--text-primary, #1A1F36);
   margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1041,7 +1148,7 @@ function goPage(page: number | string) {
 .suggestion-author {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 12px;
-  color: var(--text-secondary, #666);
+  color: var(--text-secondary, #5A6478);
   margin: 0;
 }
 
@@ -1058,12 +1165,12 @@ function goPage(page: number | string) {
   min-width: 36px;
   height: 36px;
   padding: 0 12px;
-  border-radius: 8px;
-  border: 1px solid var(--border, #E5E7EB);
+  border-radius: var(--button-radius,999px);
+  border: 1px solid var(--border, #E0E4EE);
   background: var(--bg-primary, #FFF);
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 13px;
-  color: var(--text-secondary, #666);
+  color: var(--text-secondary, #5A6478);
   cursor: pointer;
   transition: all 0.15s;
   display: inline-flex;
@@ -1072,13 +1179,13 @@ function goPage(page: number | string) {
 }
 
 .page-btn:hover:not(:disabled) {
-  border-color: var(--accent, #4A9FD8);
-  color: var(--accent, #4A9FD8);
+  border-color: var(--accent, #6366F1);
+  color: var(--accent, #6366F1);
 }
 
 .page-btn--active {
-  background: var(--accent, #4A9FD8);
-  border-color: var(--accent, #4A9FD8);
+  background: var(--accent, #6366F1);
+  border-color: var(--accent, #6366F1);
   color: var(--text-inverse, #FFF);
   font-weight: 600;
 }
@@ -1091,7 +1198,6 @@ function goPage(page: number | string) {
 .page-ellipsis {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 13px;
-  color: var(--text-muted, #888);
+  color: var(--text-muted, #8A93A6);
   padding: 0 4px;
-}
-</style>
+}</style>

@@ -1,22 +1,34 @@
 :root {
   /* ===== Design Tokens ===== */
-  --bg-primary: #FFFFFF;
-  --bg-secondary: #F7F8FA;
-  --bg-inverse: #0A0A0A;
-  --text-primary: #1A1A1A;
-  --text-secondary: #666666;
-  --text-muted: #888888;
+  --bg-page: #DADFE7;          /* 页面深冷灰背景（参考图：卡片比页面亮） */
+  --bg-primary: #FFFFFF;       /* 卡片/弹窗 */
+  --bg-secondary: #F3F5FA;     /* 输入框/表头等次级填充（冷调） */
+  --bg-sidebar: #E0E4EC;       /* 侧栏浅灰（参考图层级：页面<侧栏<卡片） */
+  --card-bg: #E5E8EF;          /* 卡片浅灰底（参考图白线边框卡片，渐变中点） */
+  --card-bg-top: #E2E5EC;      /* 卡片顶（上灰，参考图统计卡上缘 #E2E5EC） */
+  --card-bg-bottom: #EDEFF5;   /* 卡片底（下白，参考图统计卡下缘 #EAEDF4 之上） */
+  --card-border: #F7FAFF;      /* 卡片近白高亮边框 */
+  --bg-inverse: #101C33;       /* 废弃（旧深色侧栏已改浅色，无引用） */
+  --text-primary: #1A1F36;
+  --text-secondary: #6B7280;
+  --text-muted: #8A93A6;
   --text-inverse: #FFFFFF;
-  --accent: #4A9FD8;
-  --accent-light: #E8F4FD;
-  --success: #34D399;
-  --warning: #FBBF24;
-  --danger: #F87171;
-  --border: #E5E7EB;
+  --accent: #6366F1;           /* 靛蓝主色 */
+  --accent-deep: #4F46E5;      /* 深靛蓝（hover/active） */
+  --accent-light: #E0E7FF;     /* 浅靛蓝氛围色 */
+  --success: #10B981;
+  --warning: #FFC107;
+  --danger: #EF4444;
+  --border: #D1D5DB;           /* 冷调边框 */
 
   --card-radius: 16px;
-  --input-radius: 12px;
-  --button-radius: 10px;
+  --input-radius: 10px;
+  --button-radius: 8px;        /* 小圆角按钮 */
+
+  --shadow-card: 0 2px 12px rgba(31, 38, 66, 0.06), 0 1px 3px rgba(31, 38, 66, 0.04);
+  --shadow-pop: 0 8px 24px rgba(31, 38, 66, 0.12);
+
+  --chart-yellow: #FFC107;     /* 图表明黄辅色 */
 
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'Geist Mono', ui-monospace, Consolas, monospace;
@@ -25,7 +37,7 @@
   font-size: 16px;
   line-height: 1.5;
   color: var(--text-primary);
-  background: var(--bg-secondary);
+  background: var(--bg-page);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }

@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, onMounted, nextTick } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { getHotBooks, getNewArrivals, getCategoryTree } from '../api/books'
 import type { BookItem } from '../api/books'
 import NotifBell from '../components/NotifBell.vue'
 import AppLogo from '../components/AppLogo.vue'
+import UserMenu from '../components/UserMenu.vue'
 
 const router = useRouter()
+const route = useRoute()
 
 // Nav
 const realName = ref(localStorage.getItem('realName') || 'Reader')
@@ -78,6 +80,19 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
+
+  // 从其他页点「分类」跳回时定位到分类区块。
+  // 等 loading 关闭后的 DOM 更新 flush 完成再滚动，避免目标位置计算过早导致不生效；
+  // 清理 URL 查询参数延迟到滚动动画启动之后，避免干扰平滑滚动。
+  if (route.query.scrollTo === 'categories') {
+    await nextTick()
+    scrollToCategories()
+    setTimeout(() => {
+      if (route.path === '/home' && route.query.scrollTo === 'categories') {
+        router.replace({ query: { ...route.query, scrollTo: undefined } })
+      }
+    }, 1500)
+  }
 })
 
 function buildCategoryList(tree: any[]): CategoryItem[] {
@@ -127,6 +142,18 @@ function goToDashboard() {
   router.push('/reader')
 }
 
+function scrollToCategories() {
+  document.querySelector('.categories-section')?.scrollIntoView({ behavior: 'smooth' })
+}
+
+function goToCategories() {
+  if (route.path === '/home') {
+    scrollToCategories()
+  } else {
+    router.push({ path: '/home', query: { scrollTo: 'categories' } })
+  }
+}
+
 function goToSearch() {
   router.push({ path: '/books' })
 }
@@ -146,15 +173,15 @@ function goToSearchByFilter(filter: string) {
     <nav class="nav">
       <span class="nav__logo"><AppLogo /> LibraryOS</span>
       <div class="nav__links">
-        <span class="nav__link nav__link--active" @click="goToSearch">首页</span>
+        <span class="nav__link nav__link--active">首页</span>
+        <span class="nav__link" @click="goToCategories">分类</span>
         <span class="nav__link" @click="goToSearch">浏览</span>
-        <span class="nav__link" @click="goToSearch">分类</span>
-        <span class="nav__link" @click="goToDashboard">我的</span>
+        <span class="nav__link" @click="goToDashboard">个人中心</span>
       </div>
       <div class="nav__user">
         <NotifBell />
         <span class="nav__username">{{ realName }}</span>
-        <div class="nav__avatar" @click="goToDashboard">{{ userInitials }}</div>
+        <UserMenu :initials="userInitials" />
       </div>
     </nav>
 
@@ -227,9 +254,9 @@ function goToSearchByFilter(filter: string) {
             <h3 class="book-title" :title="book.title">{{ book.title }}</h3>
             <p class="book-author" :title="book.author">{{ book.author }}</p>
             <div class="book-meta">
-              <span class="book-tag book-tag--warning">★ {{ book.rating ?? '–' }}</span>
+              <span class="book-tag book-tag--warning">评分 {{ book.rating ?? '–' }}</span>
               <span :class="['book-tag', book.availableCopies > 0 ? 'book-tag--success' : 'book-tag--danger']">
-                {{ book.availableCopies }}/{{ book.totalCopies }}
+                可借 {{ book.availableCopies }}/{{ book.totalCopies }}
               </span>
             </div>
           </div>
@@ -245,7 +272,7 @@ function goToSearchByFilter(filter: string) {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--bg-secondary, #F7F8FA);
+  background: var(--bg-page, #F3F5FA);
 }
 
 /* ===== Nav Bar ===== */
@@ -254,7 +281,7 @@ function goToSearchByFilter(filter: string) {
   align-items: center;
   gap: 32px;
   padding: 16px 40px;
-  background: var(--bg-primary, #FFFFFF);
+  background: var(--bg-page, #E4E7F0);
   height: 68px;
   flex-shrink: 0;
 }
@@ -263,7 +290,7 @@ function goToSearchByFilter(filter: string) {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 20px;
   font-weight: 700;
-  color: var(--text-primary, #1A1A1A);
+  color: var(--text-primary, #1A1F36);
   cursor: pointer;
 }
 
@@ -276,28 +303,28 @@ function goToSearchByFilter(filter: string) {
 .nav__link {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 14px;
-  color: var(--text-secondary, #666666);
+  color: var(--text-secondary, #5A6478);
   cursor: pointer;
   transition: color 0.15s;
 }
 
 .nav__link:hover,
 .nav__link--active {
-  color: var(--accent, #4A9FD8);
+  color: var(--accent, #6366F1);
 }
 
 .nav__avatar {
   width: 36px;
   height: 36px;
   border-radius: 999px;
-  background: var(--accent-light, #E8F4FD);
+  background: var(--accent-light, #E0E7FF);
   display: flex;
   align-items: center;
   justify-content: center;
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 13px;
   font-weight: 600;
-  color: var(--accent, #4A9FD8);
+  color: var(--accent, #6366F1);
   flex-shrink: 0;
   cursor: pointer;
 }
@@ -312,12 +339,12 @@ function goToSearchByFilter(filter: string) {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 13px;
   font-weight: 500;
-  color: var(--text-secondary, #666);
+  color: var(--text-secondary, #5A6478);
 }
 
 /* ===== Hero Section ===== */
 .hero {
-  background: var(--bg-primary, #FFFFFF);
+  background: var(--bg-page, #E4E7F0);
   padding: 60px 80px;
   display: flex;
   flex-direction: column;
@@ -328,14 +355,14 @@ function goToSearchByFilter(filter: string) {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 36px;
   font-weight: 700;
-  color: var(--text-primary, #1A1A1A);
+  color: var(--text-primary, #1A1F36);
   margin: 0;
 }
 
 .hero__sub {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 15px;
-  color: var(--text-secondary, #666666);
+  color: var(--text-secondary, #5A6478);
   margin: 0;
 }
 
@@ -348,13 +375,13 @@ function goToSearchByFilter(filter: string) {
   height: 48px;
   padding: 4px 6px 4px 20px;
   border-radius: 999px;
-  background: var(--bg-secondary, #F7F8FA);
-  border: 1.5px solid var(--border, #E5E7EB);
+  background: var(--bg-primary, #FFFFFF);
+  border: 1.5px solid var(--border, #E0E4EE);
   transition: border-color 0.15s;
 }
 
 .search-bar:focus-within {
-  border-color: var(--accent, #4A9FD8);
+  border-color: var(--accent, #6366F1);
 }
 
 .search-icon {
@@ -377,17 +404,17 @@ function goToSearchByFilter(filter: string) {
   outline: none;
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 14px;
-  color: var(--text-primary, #1A1A1A);
+  color: var(--text-primary, #1A1F36);
 }
 
 .search-input::placeholder {
-  color: var(--text-muted, #888888);
+  color: var(--text-muted, #8A93A6);
 }
 
 .search-btn {
   padding: 10px 20px;
   border-radius: 999px;
-  background: var(--accent, #4A9FD8);
+  background: var(--accent, #6366F1);
   color: var(--text-inverse, #FFFFFF);
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 13px;
@@ -409,27 +436,27 @@ function goToSearchByFilter(filter: string) {
 
 .filter-chip {
   padding: 10px 16px;
-  border-radius: 999px;
+  border-radius: var(--button-radius,999px);
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 13px;
-  background: var(--bg-secondary, #F7F8FA);
-  border: 1px solid var(--border, #E5E7EB);
-  color: var(--text-secondary, #666666);
+  background: var(--bg-secondary, #F3F5FA);
+  border: 1px solid var(--border, #E0E4EE);
+  color: var(--text-secondary, #5A6478);
   cursor: pointer;
   transition: all 0.15s;
   user-select: none;
 }
 
 .filter-chip--active {
-  background: var(--accent, #4A9FD8);
-  border-color: var(--accent, #4A9FD8);
+  background: var(--accent, #6366F1);
+  border-color: var(--accent, #6366F1);
   color: var(--text-inverse, #FFFFFF);
   font-weight: 500;
 }
 
 .filter-chip:hover:not(.filter-chip--active) {
-  border-color: var(--accent, #4A9FD8);
-  color: var(--accent, #4A9FD8);
+  border-color: var(--accent, #6366F1);
+  color: var(--accent, #6366F1);
 }
 
 /* ===== Section Common ===== */
@@ -443,14 +470,14 @@ function goToSearchByFilter(filter: string) {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 20px;
   font-weight: 600;
-  color: var(--text-primary, #1A1A1A);
+  color: var(--text-primary, #1A1F36);
   margin: 0;
 }
 
 .section-viewall {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 13px;
-  color: var(--accent, #4A9FD8);
+  color: var(--accent, #6366F1);
   cursor: pointer;
   transition: opacity 0.15s;
 }
@@ -460,7 +487,7 @@ function goToSearchByFilter(filter: string) {
 .loading-msg {
   padding: 40px;
   text-align: center;
-  color: var(--text-muted, #888);
+  color: var(--text-muted, #8A93A6);
   font-size: 14px;
 }
 
@@ -486,9 +513,9 @@ function goToSearchByFilter(filter: string) {
   justify-content: center;
   gap: 8px;
   padding: 16px;
-  background: var(--bg-primary, #FFFFFF);
+  background: linear-gradient(180deg, var(--card-bg-top, #E2E5EC) 0%, var(--card-bg-bottom, #EDEFF5) 100%);
   border-radius: var(--card-radius, 16px);
-  border: 1px solid var(--border, #E5E7EB);
+  border: 1px solid var(--card-border, #F7FAFF); box-shadow: none;
   cursor: pointer;
   transition: box-shadow 0.15s, transform 0.15s;
 }
@@ -507,7 +534,7 @@ function goToSearchByFilter(filter: string) {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 13px;
   font-weight: 500;
-  color: var(--text-primary, #1A1A1A);
+  color: var(--text-primary, #1A1F36);
   text-align: center;
 }
 
@@ -529,9 +556,9 @@ function goToSearchByFilter(filter: string) {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  background: var(--bg-primary, #FFFFFF);
+  background: linear-gradient(180deg, var(--card-bg-top, #E2E5EC) 0%, var(--card-bg-bottom, #EDEFF5) 100%);
   border-radius: var(--card-radius, 16px);
-  border: 1px solid var(--border, #E5E7EB);
+  border: 1px solid var(--card-border, #F7FAFF); box-shadow: none;
   overflow: hidden;
   cursor: pointer;
   transition: box-shadow 0.15s, transform 0.15s;
@@ -545,7 +572,7 @@ function goToSearchByFilter(filter: string) {
 
 .book-cover {
   height: 180px;
-  background: var(--accent-light, #E8F4FD);
+  background: var(--accent-light, #E0E7FF);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -568,7 +595,7 @@ function goToSearchByFilter(filter: string) {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 14px;
   font-weight: 600;
-  color: var(--text-primary, #1A1A1A);
+  color: var(--text-primary, #1A1F36);
   margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -578,7 +605,7 @@ function goToSearchByFilter(filter: string) {
 .book-author {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 12px;
-  color: var(--text-secondary, #666666);
+  color: var(--text-secondary, #5A6478);
   margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -589,6 +616,7 @@ function goToSearchByFilter(filter: string) {
   display: flex;
   gap: 12px;
   margin-top: 2px;
+  flex-wrap: wrap;
 }
 
 .book-tag {
@@ -603,5 +631,4 @@ function goToSearchByFilter(filter: string) {
 
 .book-tag--warning { background: var(--warning, #FBBF24); }
 .book-tag--success { background: var(--success, #34D399); }
-.book-tag--danger { background: var(--danger, #F87171); }
-</style>
+.book-tag--danger { background: var(--danger, #F87171); }</style>

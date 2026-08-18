@@ -1,6 +1,8 @@
 package com.library.librarysystem.service;
 
 import com.library.librarysystem.dto.auth.CaptchaResponse;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import javax.imageio.ImageIO;
@@ -9,41 +11,45 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.security.SecureRandom;
 import java.util.Base64;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 /**
- * In-memory captcha service (no Redis needed).
- * Can be swapped to Redis later by replacing the ConcurrentHashMap store.
+ * Redis-backed captcha service.
+ *
+ * Key: auth:captcha:{key}  Value: code  TTL: 5 minutes (one-time use, auto-expires).
  */
 @Service
+@RequiredArgsConstructor
 public class CaptchaService {
 
-    private final ConcurrentHashMap<String, String> captchaStore = new ConcurrentHashMap<>();
+    private static final String PREFIX = "auth:captcha:";
+    private static final long CAPTCHA_TTL_MINUTES = 5L;
     private static final SecureRandom RANDOM = new SecureRandom();
-    private static final long CAPTCHA_TTL_MS = 5 * 60 * 1000L; // 5 min
     private static final int WIDTH = 120;
     private static final int HEIGHT = 40;
     private static final String CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+    private final StringRedisTemplate redisTemplate;
 
     public CaptchaResponse generateCaptcha() {
         String code = generateCode(4);
         String key = java.util.UUID.randomUUID().toString();
         String imageBase64 = generateImage(code);
 
-        captchaStore.put(key, code);
-        // Schedule expiry — simple approach: check in a cleanup thread
-        scheduleCleanup(key);
+        // Store with 5-minute TTL — Redis auto-expires, no manual cleanup needed
+        redisTemplate.opsForValue().set(PREFIX + key, code, CAPTCHA_TTL_MINUTES, TimeUnit.MINUTES);
 
         return new CaptchaResponse(key, "data:image/png;base64," + imageBase64);
     }
 
     public boolean validateCaptcha(String key, String code) {
         if (key == null || code == null) return false;
-        String expected = captchaStore.get(key);
+        String redisKey = PREFIX + key;
+        String expected = redisTemplate.opsForValue().get(redisKey);
         if (expected == null) return false;
         boolean valid = expected.equalsIgnoreCase(code.trim());
         if (valid) {
-            captchaStore.remove(key); // one-time use
+            redisTemplate.delete(redisKey); // one-time use
         }
         return valid;
     }
@@ -93,14 +99,5 @@ public class CaptchaService {
         } catch (Exception e) {
             throw new RuntimeException("Failed to generate captcha image", e);
         }
-    }
-
-    private void scheduleCleanup(String key) {
-        Thread.startVirtualThread(() -> {
-            try {
-                Thread.sleep(CAPTCHA_TTL_MS);
-                captchaStore.remove(key);
-            } catch (InterruptedException ignored) {}
-        });
     }
 }

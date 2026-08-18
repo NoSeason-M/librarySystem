@@ -1,5 +1,7 @@
 package com.library.librarysystem.security;
 
+import com.library.librarysystem.service.TokenBlacklistService;
+import io.jsonwebtoken.Claims;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -21,6 +23,7 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
     private final JwtUtils jwtUtils;
     private final UserDetailsServiceImpl userDetailsService;
+    private final TokenBlacklistService tokenBlacklistService;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -29,9 +32,17 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         String token = extractToken(request);
 
         if (token != null && jwtUtils.validateToken(token)) {
-            Long userId = jwtUtils.getUserIdFromToken(token);
+            Claims claims = jwtUtils.parseToken(token);
+
+            // Reject tokens that have been blacklisted on logout
+            if (tokenBlacklistService.isBlacklisted(claims.getId())) {
+                filterChain.doFilter(request, response);
+                return;
+            }
+
+            Long userId = Long.parseLong(claims.getSubject());
             UserDetails userDetails = userDetailsService.loadUserByUsername(
-                    jwtUtils.parseToken(token).get("username", String.class));
+                    claims.get("username", String.class));
 
             if (userDetails != null) {
                 UsernamePasswordAuthenticationToken authentication =

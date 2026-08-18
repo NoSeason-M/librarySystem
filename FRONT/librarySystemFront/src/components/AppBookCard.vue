@@ -39,9 +39,9 @@ const emit = defineEmits<{
 <style scoped>
 .app-book-card {
   width: 200px;
-  background: var(--bg-primary, #FFFFFF);
+  background: linear-gradient(180deg, var(--card-bg-top, #E2E5EC) 0%, var(--card-bg-bottom, #EDEFF5) 100%);
   border-radius: var(--card-radius, 16px);
-  border: 1px solid var(--border, #E5E7EB);
+  border: 1px solid var(--card-border, #F7FAFF); box-shadow: none;
   overflow: hidden;
   cursor: pointer;
   transition: box-shadow 0.2s, transform 0.2s;
@@ -53,7 +53,7 @@ const emit = defineEmits<{
 
 .app-book-card__cover {
   height: 180px;
-  background: var(--accent-light, #E8F4FD);
+  background: var(--accent-light, #E0E7FF);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -76,7 +76,7 @@ const emit = defineEmits<{
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 14px;
   font-weight: 600;
-  color: var(--text-primary, #1A1A1A);
+  color: var(--text-primary, #1A1F36);
   margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -86,7 +86,7 @@ const emit = defineEmits<{
 .app-book-card__author {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 12px;
-  color: var(--text-secondary, #666666);
+  color: var(--text-secondary, #5A6478);
   margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -115,5 +115,4 @@ const emit = defineEmits<{
 
 .app-book-card__tag--avail {
   background: var(--success, #34D399);
-}
-</style>
+}</style>

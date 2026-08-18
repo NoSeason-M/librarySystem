@@ -31,6 +31,7 @@ public class AuthService {
     private final ReaderTypeMapper readerTypeMapper;
     private final CaptchaService captchaService;
     private final JwtUtils jwtUtils;
+    private final TokenBlacklistService tokenBlacklistService;
     private final PasswordEncoder passwordEncoder;
 
     @Value("${security.captcha:1}")
@@ -190,6 +191,11 @@ public class AuthService {
     public LoginResponse refreshToken(String refreshToken) {
         if (!jwtUtils.validateToken(refreshToken)) {
             throw new BusinessException(401, "Invalid or expired refresh token");
+        }
+
+        // Reject refresh tokens that were blacklisted on logout
+        if (tokenBlacklistService.isBlacklisted(jwtUtils.getTokenId(refreshToken))) {
+            throw new BusinessException(401, "Token has been revoked. Please log in again.");
         }
 
         Long userId = jwtUtils.getUserIdFromToken(refreshToken);

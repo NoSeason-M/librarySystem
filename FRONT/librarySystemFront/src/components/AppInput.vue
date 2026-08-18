@@ -65,8 +65,8 @@ function onInput(e: Event) {
 }
 
 /* Label colors per status */
-.app-input--default .app-input__label { color: var(--text-primary, #1A1A1A); }
-.app-input--focus .app-input__label  { color: var(--accent, #4A9FD8); }
+.app-input--default .app-input__label { color: var(--text-primary, #1A1F36); }
+.app-input--focus .app-input__label  { color: var(--accent, #6366F1); }
 .app-input--error .app-input__label  { color: var(--danger, #F87171); }
 .app-input--success .app-input__label { color: var(--success, #34D399); }
 
@@ -79,12 +79,12 @@ function onInput(e: Event) {
 
 /* Box per status */
 .app-input--default .app-input__box {
-  background: var(--bg-secondary, #F7F8FA);
-  border: 1.5px solid var(--border, #E5E7EB);
+  background: var(--bg-secondary, #F3F5FA);
+  border: 1.5px solid var(--border, #E0E4EE);
 }
 .app-input--focus .app-input__box {
   background: var(--bg-primary, #FFFFFF);
-  border: 2px solid var(--accent, #4A9FD8);
+  border: 2px solid var(--accent, #6366F1);
 }
 .app-input--error .app-input__box {
   background: var(--bg-primary, #FFFFFF);
@@ -95,8 +95,8 @@ function onInput(e: Event) {
   border: 2px solid var(--success, #34D399);
 }
 .app-input--disabled .app-input__box {
-  background: var(--bg-secondary, #F7F8FA);
-  border: 1.5px solid var(--border, #E5E7EB);
+  background: var(--bg-secondary, #F3F5FA);
+  border: 1.5px solid var(--border, #E0E4EE);
   opacity: 0.5;
 }
 
@@ -107,21 +107,20 @@ function onInput(e: Event) {
   outline: none;
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 14px;
-  color: var(--text-primary, #1A1A1A);
+  color: var(--text-primary, #1A1F36);
 }
 .app-input__box input::placeholder {
-  color: var(--text-muted, #888888);
+  color: var(--text-muted, #8A93A6);
 }
 
 .app-input__helper {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 11px;
-  color: var(--text-muted, #888888);
+  color: var(--text-muted, #8A93A6);
 }
 
 .app-input__error {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 11px;
   color: var(--danger, #F87171);
-}
-</style>
+}</style>

@@ -41,7 +41,6 @@ function payFine(_id: number) {
 <template>
   <div class="fines-page">
     <div class="page-header">
-      <h1 class="page-title">我的罚款</h1>
     </div>
 
     <div v-if="loading" class="loading-msg">加载中...</div>
@@ -82,25 +81,24 @@ function payFine(_id: number) {
 <style scoped>
 .fines-page { display: flex; flex-direction: column; gap: 28px; padding: 8px 0; }
 .page-header { display: flex; justify-content: space-between; align-items: center; }
-.page-title { font-family: var(--font-sans,Inter); font-size: 24px; font-weight: 700; color: var(--text-primary,#1A1A1A); margin: 0; }
-.loading-msg { padding: 40px; text-align: center; color: var(--text-muted,#888); font-size: 14px; }
-.empty-state { padding: 48px; text-align: center; color: var(--text-muted,#888); font-size: 13px; background: var(--bg-primary,#FFF); border-radius: var(--card-radius,16px); border: 1px solid var(--border,#E5E7EB); }
+.page-title { font-family: var(--font-sans,Inter); font-size: 24px; font-weight: 700; color: var(--text-primary,#1A1F36); margin: 0; }
+.loading-msg { padding: 40px; text-align: center; color: var(--text-muted,#8A93A6); font-size: 14px; }
+.empty-state { padding: 48px; text-align: center; color: var(--text-muted,#8A93A6); font-size: 13px; background: linear-gradient(180deg, var(--card-bg-top, #E2E5EC) 0%, var(--card-bg-bottom, #EDEFF5) 100%); border-radius: var(--card-radius,16px); border: 1px solid var(--card-border, #F7FAFF); box-shadow: none; }
 
-.tabs-bar { display: flex; gap: 4px; background: var(--bg-primary,#FFF); border-radius: 10px; border: 1px solid var(--border,#E5E7EB); padding: 3px; width: fit-content; }
-.tab { padding: 6px 16px; border-radius: 8px; font-family: var(--font-sans,Inter); font-size: 12px; font-weight: 500; color: var(--text-secondary,#666); cursor: pointer; transition: all 0.15s; }
-.tab--active { background: var(--accent,#4A9FD8); color: var(--text-inverse,#FFF); font-weight: 600; }
+.tabs-bar { display: flex; gap: 4px; background: var(--bg-primary,#FFF); border-radius: 10px; border: 1px solid var(--border,#E0E4EE); padding: 3px; width: fit-content; }
+.tab { padding: 6px 16px; border-radius: var(--button-radius,999px); font-family: var(--font-sans,Inter); font-size: 12px; font-weight: 500; color: var(--text-secondary,#5A6478); cursor: pointer; transition: all 0.15s; }
+.tab--active { background: var(--accent,#6366F1); color: var(--text-inverse,#FFF); font-weight: 600; }
 
-.fine-card { display: flex; align-items: center; gap: 20px; padding: 20px; background: var(--bg-primary,#FFF); border-radius: var(--card-radius,16px); border: 1px solid var(--border,#E5E7EB); }
+.fine-card { display: flex; align-items: center; gap: 20px; padding: 20px; background: linear-gradient(180deg, var(--card-bg-top, #E2E5EC) 0%, var(--card-bg-bottom, #EDEFF5) 100%); border-radius: var(--card-radius,16px); border: 1px solid var(--card-border, #F7FAFF); box-shadow: none; }
 .fine-info { flex: 1; display: flex; flex-direction: column; gap: 4px; }
-.fine-title { font-family: var(--font-sans,Inter); font-size: 16px; font-weight: 600; color: var(--text-primary,#1A1A1A); margin: 0; }
-.fine-detail { font-family: var(--font-sans,Inter); font-size: 13px; color: var(--text-secondary,#666); margin: 0; }
-.fine-date { font-family: var(--font-sans,Inter); font-size: 12px; color: var(--text-muted,#888); margin: 0; }
+.fine-title { font-family: var(--font-sans,Inter); font-size: 16px; font-weight: 600; color: var(--text-primary,#1A1F36); margin: 0; }
+.fine-detail { font-family: var(--font-sans,Inter); font-size: 13px; color: var(--text-secondary,#5A6478); margin: 0; }
+.fine-date { font-family: var(--font-sans,Inter); font-size: 12px; color: var(--text-muted,#8A93A6); margin: 0; }
 .fine-amount { font-family: var(--font-mono,'Geist Mono',monospace); font-size: 22px; font-weight: 700; color: var(--danger,#F87171); white-space: nowrap; }
-.fine-pay-btn { padding: 10px 20px; border-radius: var(--button-radius,10px); background: var(--accent,#4A9FD8); color: var(--text-inverse,#FFF); font-family: var(--font-sans,Inter); font-size: 13px; font-weight: 600; border: none; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+.fine-pay-btn { padding: 10px 20px; border-radius: var(--button-radius,999px); background: var(--accent,#6366F1); color: var(--text-inverse,#FFF); font-family: var(--font-sans,Inter); font-size: 13px; font-weight: 600; border: none; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
 .fine-pay-btn:hover { opacity: 0.9; }
 .fine-paid { font-family: var(--font-sans,Inter); font-size: 13px; font-weight: 500; color: var(--success,#34D399); }
 
 .total-row { display: flex; justify-content: flex-end; align-items: center; gap: 16px; padding: 8px 0; }
-.total-label { font-family: var(--font-sans,Inter); font-size: 14px; font-weight: 500; color: var(--text-secondary,#666); }
-.total-amount { font-family: var(--font-mono,'Geist Mono',monospace); font-size: 20px; font-weight: 700; color: var(--danger,#F87171); }
-</style>
+.total-label { font-family: var(--font-sans,Inter); font-size: 14px; font-weight: 500; color: var(--text-secondary,#5A6478); }
+.total-amount { font-family: var(--font-mono,'Geist Mono',monospace); font-size: 20px; font-weight: 700; color: var(--danger,#F87171); }</style>

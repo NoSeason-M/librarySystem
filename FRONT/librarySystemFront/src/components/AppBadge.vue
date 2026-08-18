@@ -32,6 +32,5 @@ withDefaults(defineProps<{
 .app-badge--success { background: var(--success, #34D399); }
 .app-badge--warning { background: var(--warning, #FBBF24); }
 .app-badge--danger  { background: var(--danger, #F87171); }
-.app-badge--accent  { background: var(--accent, #4A9FD8); }
-.app-badge--default { background: var(--text-muted, #888888); }
-</style>
+.app-badge--accent  { background: var(--accent, #6366F1); }
+.app-badge--default { background: var(--text-muted, #8A93A6); }</style>

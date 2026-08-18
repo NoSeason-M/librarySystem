@@ -80,12 +80,11 @@
             <version>${mybatis-plus.version}</version>
         </dependency>
 
-        <!-- Redis (暂未启用，启用时取消注释)
+        <!-- Redis -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-redis</artifactId>
         </dependency>
-        -->
 
         <!-- ==================== 工具类 ==================== -->
         <dependency>

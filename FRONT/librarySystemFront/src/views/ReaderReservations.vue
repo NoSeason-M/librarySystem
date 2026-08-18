@@ -43,12 +43,12 @@ async function handleCancel(id: number) {
 
 function statusColor(status: string): { bg: string; text: string } {
   switch (status) {
-    case 'waiting': return { bg: 'var(--accent-light,#E8F4FD)', text: 'var(--accent,#4A9FD8)' }
+    case 'waiting': return { bg: 'var(--accent-light,#E0E7FF)', text: 'var(--accent,#6366F1)' }
     case 'ready': return { bg: 'rgba(52,211,153,0.12)', text: 'var(--success,#34D399)' }
-    case 'fulfilled': return { bg: 'var(--bg-secondary,#F7F8FA)', text: 'var(--text-muted,#888)' }
+    case 'fulfilled': return { bg: 'var(--bg-secondary,#F3F5FA)', text: 'var(--text-muted,#8A93A6)' }
     case 'cancelled': return { bg: 'rgba(248,113,113,0.12)', text: 'var(--danger,#F87171)' }
-    case 'expired': return { bg: 'var(--bg-secondary,#F7F8FA)', text: 'var(--text-muted,#888)' }
-    default: return { bg: 'var(--bg-secondary,#F7F8FA)', text: 'var(--text-muted,#888)' }
+    case 'expired': return { bg: 'var(--bg-secondary,#F3F5FA)', text: 'var(--text-muted,#8A93A6)' }
+    default: return { bg: 'var(--bg-secondary,#F3F5FA)', text: 'var(--text-muted,#8A93A6)' }
   }
 }
 </script>
@@ -56,7 +56,6 @@ function statusColor(status: string): { bg: string; text: string } {
 <template>
   <div class="reservations-page">
     <div class="page-header">
-      <h1 class="page-title">我的预约</h1>
       <span class="page-hint">最大同时预约 3 本书</span>
     </div>
 
@@ -95,22 +94,21 @@ function statusColor(status: string): { bg: string; text: string } {
 <style scoped>
 .reservations-page { display: flex; flex-direction: column; gap: 28px; padding: 8px 0; }
 .page-header { display: flex; justify-content: space-between; align-items: center; }
-.page-title { font-family: var(--font-sans,Inter); font-size: 24px; font-weight: 700; color: var(--text-primary,#1A1A1A); margin: 0; }
-.page-hint { font-family: var(--font-sans,Inter); font-size: 13px; color: var(--text-muted,#888); }
-.loading-msg { padding: 40px; text-align: center; color: var(--text-muted,#888); font-size: 14px; }
-.empty-state { padding: 48px; text-align: center; color: var(--text-muted,#888); font-size: 13px; background: var(--bg-primary,#FFF); border-radius: var(--card-radius,16px); border: 1px solid var(--border,#E5E7EB); }
+.page-title { font-family: var(--font-sans,Inter); font-size: 24px; font-weight: 700; color: var(--text-primary,#1A1F36); margin: 0; }
+.page-hint { font-family: var(--font-sans,Inter); font-size: 13px; color: var(--text-muted,#8A93A6); }
+.loading-msg { padding: 40px; text-align: center; color: var(--text-muted,#8A93A6); font-size: 14px; }
+.empty-state { padding: 48px; text-align: center; color: var(--text-muted,#8A93A6); font-size: 13px; background: linear-gradient(180deg, var(--card-bg-top, #E2E5EC) 0%, var(--card-bg-bottom, #EDEFF5) 100%); border-radius: var(--card-radius,16px); border: 1px solid var(--card-border, #F7FAFF); box-shadow: none; }
 
-.tabs-bar { display: flex; gap: 4px; background: var(--bg-primary,#FFF); border-radius: 10px; border: 1px solid var(--border,#E5E7EB); padding: 3px; width: fit-content; }
-.tab { padding: 6px 16px; border-radius: 8px; font-family: var(--font-sans,Inter); font-size: 12px; font-weight: 500; color: var(--text-secondary,#666); cursor: pointer; transition: all 0.15s; }
-.tab--active { background: var(--accent,#4A9FD8); color: var(--text-inverse,#FFF); font-weight: 600; }
+.tabs-bar { display: flex; gap: 4px; background: var(--bg-primary,#FFF); border-radius: 10px; border: 1px solid var(--border,#E0E4EE); padding: 3px; width: fit-content; }
+.tab { padding: 6px 16px; border-radius: var(--button-radius,999px); font-family: var(--font-sans,Inter); font-size: 12px; font-weight: 500; color: var(--text-secondary,#5A6478); cursor: pointer; transition: all 0.15s; }
+.tab--active { background: var(--accent,#6366F1); color: var(--text-inverse,#FFF); font-weight: 600; }
 
-.reserve-card { display: flex; align-items: center; gap: 20px; padding: 20px; background: var(--bg-primary,#FFF); border-radius: var(--card-radius,16px); border: 1px solid var(--border,#E5E7EB); }
+.reserve-card { display: flex; align-items: center; gap: 20px; padding: 20px; background: linear-gradient(180deg, var(--card-bg-top, #E2E5EC) 0%, var(--card-bg-bottom, #EDEFF5) 100%); border-radius: var(--card-radius,16px); border: 1px solid var(--card-border, #F7FAFF); box-shadow: none; }
 .reserve-info { flex: 1; display: flex; flex-direction: column; gap: 4px; }
-.reserve-title { font-family: var(--font-sans,Inter); font-size: 16px; font-weight: 600; color: var(--text-primary,#1A1A1A); margin: 0; }
-.reserve-author { font-family: var(--font-sans,Inter); font-size: 13px; color: var(--text-secondary,#666); margin: 0; }
-.reserve-date, .reserve-queue, .reserve-expire, .reserve-location { font-family: var(--font-sans,Inter); font-size: 12px; color: var(--text-muted,#888); margin: 0; }
+.reserve-title { font-family: var(--font-sans,Inter); font-size: 16px; font-weight: 600; color: var(--text-primary,#1A1F36); margin: 0; }
+.reserve-author { font-family: var(--font-sans,Inter); font-size: 13px; color: var(--text-secondary,#5A6478); margin: 0; }
+.reserve-date, .reserve-queue, .reserve-expire, .reserve-location { font-family: var(--font-sans,Inter); font-size: 12px; color: var(--text-muted,#8A93A6); margin: 0; }
 .reserve-actions { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
 .reserve-badge { padding: 6px 14px; border-radius: 999px; font-family: var(--font-sans,Inter); font-size: 12px; font-weight: 500; }
 .reserve-cancel { font-family: var(--font-sans,Inter); font-size: 13px; font-weight: 500; color: var(--danger,#F87171); cursor: pointer; }
-.reserve-cancel:hover { opacity: 0.8; }
-</style>
+.reserve-cancel:hover { opacity: 0.8; }</style>

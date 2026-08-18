@@ -56,7 +56,6 @@ async function removeFav(rowIdx: number, colIdx: number, item: any) {
 <template>
   <div class="favorites-page">
     <div class="page-header">
-      <h1 class="page-title">我的收藏</h1>
       <span class="page-count">共 {{ favorites.length }} 本收藏</span>
     </div>
 
@@ -87,22 +86,21 @@ async function removeFav(rowIdx: number, colIdx: number, item: any) {
 
 <style scoped>
 .page-header { display: flex; justify-content: space-between; align-items: center; }
-.page-title { font-family: var(--font-sans,Inter); font-size: 24px; font-weight: 700; color: var(--text-primary,#1A1A1A); margin: 0; }
-.page-count { font-family: var(--font-sans,Inter); font-size: 13px; color: var(--text-muted,#888); }
-.loading-msg { padding: 40px; text-align: center; color: var(--text-muted,#888); font-size: 14px; }
-.empty-state { padding: 40px; text-align: center; color: var(--text-muted,#888); font-size: 13px; background: var(--bg-primary,#FFF); border-radius: var(--card-radius,16px); border: 1px solid var(--border,#E5E7EB); }
+.page-title { font-family: var(--font-sans,Inter); font-size: 24px; font-weight: 700; color: var(--text-primary,#1A1F36); margin: 0; }
+.page-count { font-family: var(--font-sans,Inter); font-size: 13px; color: var(--text-muted,#8A93A6); }
+.loading-msg { padding: 40px; text-align: center; color: var(--text-muted,#8A93A6); font-size: 14px; }
+.empty-state { padding: 40px; text-align: center; color: var(--text-muted,#8A93A6); font-size: 13px; background: linear-gradient(180deg, var(--card-bg-top, #E2E5EC) 0%, var(--card-bg-bottom, #EDEFF5) 100%); border-radius: var(--card-radius,16px); border: 1px solid var(--card-border, #F7FAFF); box-shadow: none; }
 .error-msg { padding: 12px; border-radius: 10px; background: rgba(248,113,113,0.1); color: var(--danger,#F87171); font-size: 13px; }
 
 .grid-row { display: flex; gap: 16px; }
-.fav-card { flex: 1; display: flex; flex-direction: column; gap: 10px; background: var(--bg-primary,#FFF); border-radius: var(--card-radius,16px); border: 1px solid var(--border,#E5E7EB); overflow: hidden; cursor: pointer; transition: box-shadow 0.15s, transform 0.15s; }
+.fav-card { flex: 1; display: flex; flex-direction: column; gap: 10px; background: linear-gradient(180deg, var(--card-bg-top, #E2E5EC) 0%, var(--card-bg-bottom, #EDEFF5) 100%); border-radius: var(--card-radius,16px); border: 1px solid var(--card-border, #F7FAFF); box-shadow: none; overflow: hidden; cursor: pointer; transition: box-shadow 0.15s, transform 0.15s; }
 .fav-card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.06); transform: translateY(-1px); }
 .fav-card--empty { visibility: hidden; }
 
-.fav-cover { height: 140px; background: var(--accent-light,#E8F4FD); display: flex; align-items: center; justify-content: center; font-size: 36px; }
+.fav-cover { height: 140px; background: var(--accent-light,#E0E7FF); display: flex; align-items: center; justify-content: center; font-size: 36px; }
 .fav-info { padding: 0 14px; display: flex; flex-direction: column; gap: 4px; }
-.fav-title { font-family: var(--font-sans,Inter); font-size: 14px; font-weight: 600; color: var(--text-primary,#1A1A1A); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fav-author { font-family: var(--font-sans,Inter); font-size: 12px; color: var(--text-secondary,#666); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fav-title { font-family: var(--font-sans,Inter); font-size: 14px; font-weight: 600; color: var(--text-primary,#1A1F36); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fav-author { font-family: var(--font-sans,Inter); font-size: 12px; color: var(--text-secondary,#5A6478); margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fav-actions { padding: 0 14px 14px; display: flex; justify-content: flex-end; }
 .fav-remove { font-family: var(--font-sans,Inter); font-size: 12px; font-weight: 500; color: var(--danger,#F87171); cursor: pointer; }
-.fav-remove:hover { opacity: 0.8; }
-</style>
+.fav-remove:hover { opacity: 0.8; }</style>

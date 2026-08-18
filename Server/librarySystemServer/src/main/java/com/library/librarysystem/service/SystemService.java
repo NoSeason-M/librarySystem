@@ -278,12 +278,16 @@ public class SystemService {
     }
 
     public List<Map<String, Object>> listPublicConfigs() {
-        return configMapper.selectList(null).stream().map(c -> {
-            Map<String, Object> item = new HashMap<>();
-            item.put("configKey", c.getConfigKey());
-            item.put("configValue", c.getConfigValue());
-            return item;
-        }).collect(Collectors.toList());
+        // 只暴露用于展示的公开配置，避免泄露初始密码等敏感项
+        List<String> publicKeys = List.of("system.name", "system.icp", "system.contact_email");
+        return configMapper.selectList(null).stream()
+                .filter(c -> publicKeys.contains(c.getConfigKey()))
+                .map(c -> {
+                    Map<String, Object> item = new HashMap<>();
+                    item.put("configKey", c.getConfigKey());
+                    item.put("configValue", c.getConfigValue());
+                    return item;
+                }).collect(Collectors.toList());
     }
 
     // ==================== Dictionary ====================
@@ -409,8 +413,11 @@ public class SystemService {
     @Transactional
     public Long createAnnouncement(Map<String, Object> req) {
         Announcement a = new Announcement();
-        a.setTitle((String) req.get("title"));
-        a.setContent((String) req.get("content"));
+        String content = (String) req.get("content");
+        // 公告不再单独填写标题 — 由内容自动生成，满足数据库 NOT NULL 约束
+        String title = (String) req.get("title");
+        a.setTitle(title != null && !title.trim().isEmpty() ? title.trim() : deriveTitle(content));
+        a.setContent(content);
         a.setType((String) req.getOrDefault("type", "general"));
         a.setTargetRoles((String) req.getOrDefault("targetRoles", "all"));
         // Handle topFlag: may come as Integer, BigDecimal, or other Number type
@@ -431,6 +438,14 @@ public class SystemService {
         a.setCreateBy(null);
         announcementMapper.insert(a);
         return a.getId();
+    }
+
+    /** 由公告正文自动生成标题（取前 30 个有效字符） */
+    private String deriveTitle(String content) {
+        if (content == null) return "系统公告";
+        String clean = content.replaceAll("\\s+", " ").trim();
+        if (clean.isEmpty()) return "系统公告";
+        return clean.length() > 30 ? clean.substring(0, 30) + "…" : clean;
     }
 
     public void updateAnnouncement(Long id, Map<String, Object> req) {
@@ -464,7 +479,8 @@ public class SystemService {
             Notification n = new Notification();
             n.setReaderId(reader.getId());
             n.setTitle("系统公告");
-            n.setContent(a.getTitle() + "：" + (a.getContent().length() > 80 ? a.getContent().substring(0, 80) + "…" : a.getContent()));
+            String c = a.getContent();
+            n.setContent(c.length() > 80 ? c.substring(0, 80) + "…" : c);
             n.setType("system");
             n.setRelatedId(id);
             n.setReadFlag(0);

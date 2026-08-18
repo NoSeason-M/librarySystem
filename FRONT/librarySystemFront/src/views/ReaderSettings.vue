@@ -5,6 +5,7 @@ import { getMyProfile, updateMyProfile } from '../api/readers'
 import { changePassword } from '../api/auth'
 import NotifBell from '../components/NotifBell.vue'
 import AppLogo from '../components/AppLogo.vue'
+import UserMenu from '../components/UserMenu.vue'
 
 const router = useRouter()
 
@@ -122,14 +123,14 @@ function goHome() {
       <span class="nav__logo" @click="goHome"><AppLogo /> LibraryOS</span>
       <div class="nav__links">
         <span class="nav__link" @click="goHome">首页</span>
+        <span class="nav__link" @click="router.push({ path: '/home', query: { scrollTo: 'categories' } })">分类</span>
         <span class="nav__link" @click="router.push('/books')">浏览</span>
-        <span class="nav__link" @click="goToDashboard">我的</span>
         <span class="nav__link nav__link--active">个人中心</span>
       </div>
       <div class="nav__user">
         <NotifBell />
         <span class="nav__username">{{ realName }}</span>
-        <div class="nav__avatar" @click="goToDashboard">{{ userInitials }}</div>
+        <UserMenu :initials="userInitials" />
       </div>
     </nav>
 
@@ -294,7 +295,7 @@ function goHome() {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background: var(--bg-secondary, #F7F8FA);
+  background: var(--bg-page, #F3F5FA);
 }
 
 /* ===== Nav Bar ===== */
@@ -303,7 +304,7 @@ function goHome() {
   align-items: center;
   gap: 32px;
   padding: 16px 40px;
-  background: var(--bg-primary, #FFFFFF);
+  background: var(--bg-page, #E4E7F0);
   height: 68px;
   flex-shrink: 0;
 }
@@ -312,7 +313,7 @@ function goHome() {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 20px;
   font-weight: 700;
-  color: var(--text-primary, #1A1A1A);
+  color: var(--text-primary, #1A1F36);
   cursor: pointer;
 }
 
@@ -325,14 +326,14 @@ function goHome() {
 .nav__link {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 14px;
-  color: var(--text-secondary, #666666);
+  color: var(--text-secondary, #5A6478);
   cursor: pointer;
   transition: color 0.15s;
 }
 
 .nav__link:hover,
 .nav__link--active {
-  color: var(--accent, #4A9FD8);
+  color: var(--accent, #6366F1);
   font-weight: 600;
 }
 
@@ -346,21 +347,21 @@ function goHome() {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 13px;
   font-weight: 500;
-  color: var(--text-secondary, #666);
+  color: var(--text-secondary, #5A6478);
 }
 
 .nav__avatar {
   width: 36px;
   height: 36px;
   border-radius: 999px;
-  background: var(--accent-light, #E8F4FD);
+  background: var(--accent-light, #E0E7FF);
   display: flex;
   align-items: center;
   justify-content: center;
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 13px;
   font-weight: 600;
-  color: var(--accent, #4A9FD8);
+  color: var(--accent, #6366F1);
   flex-shrink: 0;
   cursor: pointer;
 }
@@ -389,34 +390,34 @@ function goHome() {
 .btn-back {
   width: 36px;
   height: 36px;
-  border-radius: 10px;
+  border-radius: var(--button-radius,999px);
   background: var(--bg-primary,#FFF);
-  border: 1px solid var(--border,#E5E7EB);
+  border: 1px solid var(--border,#E0E4EE);
   cursor: pointer;
   font-size: 16px;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--text-secondary,#666);
+  color: var(--text-secondary,#5A6478);
   flex-shrink: 0;
 }
 
 .btn-back:hover {
-  background: var(--bg-secondary,#F7F8FA);
+  background: var(--bg-secondary,#F3F5FA);
 }
 
 .page-title {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 24px;
   font-weight: 700;
-  color: var(--text-primary, #1A1A1A);
+  color: var(--text-primary, #1A1F36);
   margin: 0;
 }
 
 .page-subtitle {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 14px;
-  color: var(--text-secondary, #666);
+  color: var(--text-secondary, #5A6478);
   margin: 0;
 }
 
@@ -445,9 +446,9 @@ function goHome() {
 
 /* ===== Card ===== */
 .card {
-  background: var(--bg-primary, #FFF);
+  background: linear-gradient(180deg, var(--card-bg-top, #E2E5EC) 0%, var(--card-bg-bottom, #EDEFF5) 100%);
   border-radius: var(--card-radius, 16px);
-  border: 1px solid var(--border, #E5E7EB);
+  border: 1px solid var(--card-border, #F7FAFF); box-shadow: none;
   padding: 24px;
   display: flex;
   flex-direction: column;
@@ -458,14 +459,14 @@ function goHome() {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 18px;
   font-weight: 600;
-  color: var(--text-primary, #1A1A1A);
+  color: var(--text-primary, #1A1F36);
   margin: 0;
 }
 
 .card__desc {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 13px;
-  color: var(--text-secondary, #666);
+  color: var(--text-secondary, #5A6478);
   margin: 0;
 }
 
@@ -480,14 +481,14 @@ function goHome() {
   width: 72px;
   height: 72px;
   border-radius: 999px;
-  background: var(--accent-light, #E8F4FD);
+  background: var(--accent-light, #E0E7FF);
   display: flex;
   align-items: center;
   justify-content: center;
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 28px;
   font-weight: 600;
-  color: var(--accent, #4A9FD8);
+  color: var(--accent, #6366F1);
   flex-shrink: 0;
 }
 
@@ -501,13 +502,13 @@ function goHome() {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 16px;
   font-weight: 600;
-  color: var(--text-primary, #1A1A1A);
+  color: var(--text-primary, #1A1F36);
 }
 
 .reader-no {
   font-family: var(--font-mono, 'Geist Mono', monospace);
   font-size: 12px;
-  color: var(--text-muted, #888);
+  color: var(--text-muted, #8A93A6);
 }
 
 /* ===== Form ===== */
@@ -528,19 +529,19 @@ function goHome() {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 13px;
   font-weight: 500;
-  color: var(--text-primary, #1A1A1A);
+  color: var(--text-primary, #1A1F36);
 }
 
 .input-box {
   padding: 10px 14px;
   border-radius: var(--input-radius, 12px);
-  background: var(--bg-secondary, #F7F8FA);
-  border: 1.5px solid var(--border, #E5E7EB);
+  background: var(--bg-secondary, #F3F5FA);
+  border: 1.5px solid var(--border, #E0E4EE);
   transition: border-color 0.2s;
 }
 
 .input-box:focus-within {
-  border-color: var(--accent, #4A9FD8);
+  border-color: var(--accent, #6366F1);
   border-width: 2px;
 }
 
@@ -551,22 +552,22 @@ function goHome() {
   outline: none;
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 13px;
-  color: var(--text-primary, #1A1A1A);
+  color: var(--text-primary, #1A1F36);
 }
 
 .input-box input::placeholder {
-  color: var(--text-muted, #888);
+  color: var(--text-muted, #8A93A6);
 }
 
 .input-box--disabled {
-  background: var(--bg-secondary, #F7F8FA);
+  background: var(--bg-secondary, #F3F5FA);
   opacity: 0.7;
 }
 
 .input-disabled-text {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 13px;
-  color: var(--text-muted, #888);
+  color: var(--text-muted, #8A93A6);
 }
 
 /* ===== Save Row ===== */
@@ -602,7 +603,7 @@ function goHome() {
   gap: 8px;
   padding: 10px 24px;
   border-radius: var(--button-radius, 10px);
-  background: var(--accent, #4A9FD8);
+  background: var(--accent, #6366F1);
   color: var(--text-inverse, #FFF);
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 14px;
@@ -630,18 +631,18 @@ function goHome() {
   padding: 10px 24px;
   border-radius: var(--button-radius, 10px);
   background: var(--bg-primary, #FFF);
-  color: var(--text-secondary, #666);
+  color: var(--text-secondary, #5A6478);
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 14px;
   font-weight: 500;
-  border: 1.5px solid var(--border, #E5E7EB);
+  border: 1.5px solid var(--border, #E0E4EE);
   cursor: pointer;
   transition: background 0.15s;
   min-width: 120px;
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background: var(--bg-secondary, #F7F8FA);
+  background: var(--bg-secondary, #F3F5FA);
 }
 
 .btn-secondary:disabled {
@@ -682,13 +683,13 @@ function goHome() {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 14px;
   font-weight: 500;
-  color: var(--text-primary, #1A1A1A);
+  color: var(--text-primary, #1A1F36);
 }
 
 .notif-desc {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 12px;
-  color: var(--text-muted, #888);
+  color: var(--text-muted, #8A93A6);
 }
 
 /* ===== Toggle ===== */
@@ -696,7 +697,7 @@ function goHome() {
   width: 40px;
   height: 22px;
   border-radius: 11px;
-  background: var(--border, #E5E7EB);
+  background: var(--border, #E0E4EE);
   padding: 3px 4px;
   cursor: pointer;
   transition: background 0.2s;
@@ -707,7 +708,7 @@ function goHome() {
 }
 
 .toggle--on {
-  background: var(--accent, #4A9FD8);
+  background: var(--accent, #6366F1);
   justify-content: flex-end;
 }
 
@@ -738,13 +739,12 @@ function goHome() {
   line-height: 1;
   width: 20px;
   text-align: center;
-  color: var(--text-secondary, #666);
+  color: var(--text-secondary, #5A6478);
 }
 
 .link-label {
   font-family: var(--font-sans, 'Inter', sans-serif);
   font-size: 14px;
   font-weight: 500;
-  color: var(--text-primary, #1A1A1A);
-}
-</style>
+  color: var(--text-primary, #1A1F36);
+}</style>

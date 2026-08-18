@@ -51,7 +51,8 @@ public class NotificationController {
                         .eq(Notification::getReaderId, reader.getId())
                         .eq(Notification::getReadFlag, 0));
 
-        List<Map<String, Object>> records = p.getRecords().stream().map(this::toItem).collect(Collectors.toList());
+        List<Map<String, Object>> records = p.getRecords().stream().map(this::toItem).collect(
+                Collectors.toList());
 
         Map<String, Object> result = new HashMap<>();
         result.put("records", records);

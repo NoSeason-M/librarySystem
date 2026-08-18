@@ -9,6 +9,7 @@ import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.List;
+import java.util.UUID;
 
 @Component
 public class JwtUtils {
@@ -29,6 +30,7 @@ public class JwtUtils {
 
     public String generateAccessToken(Long userId, String username, List<String> roles) {
         return Jwts.builder()
+                .id(UUID.randomUUID().toString())
                 .subject(userId.toString())
                 .claim("username", username)
                 .claim("roles", roles)
@@ -40,6 +42,7 @@ public class JwtUtils {
 
     public String generateRefreshToken(Long userId) {
         return Jwts.builder()
+                .id(UUID.randomUUID().toString())
                 .subject(userId.toString())
                 .claim("type", "refresh")
                 .issuedAt(new Date())
@@ -67,5 +70,9 @@ public class JwtUtils {
 
     public Long getUserIdFromToken(String token) {
         return Long.parseLong(parseToken(token).getSubject());
+    }
+
+    public String getTokenId(String token) {
+        return parseToken(token).getId();
     }
 }

@@ -58,8 +58,9 @@ npm run preview
 ### Database
 
 ```bash
-# 初始化数据库 (需要 MySQL 8.0 运行中)
+# 初始化数据库 (需要 MySQL 8.0 运行中，先建表再插种子数据)
 "D:\MySQL\MySQL Server 8.0\bin\mysql.exe" -u root -p123456 < sql/init.sql
+"D:\MySQL\MySQL Server 8.0\bin\mysql.exe" -u root -p123456 < sql/seed_data.sql
 ```
 
 数据库配置参数: `localhost:3306`, 用户名 `root`, 密码 `123456`, 库名 `library_system`
@@ -73,7 +74,8 @@ npm run preview
 ├── API.md                      # API 接口文档 (14 个模块)
 ├── CLAUDE.md                   # 本文件
 ├── sql/
-│   └── init.sql                # 数据库建表 + 种子数据脚本 (24 张表)
+│   ├── init.sql                # 建库建表脚本 (24 张表, 含外键, 无数据)
+│   └── seed_data.sql           # 种子/演示数据脚本 (先 init 后执行)
 ├── apperance/                   # 前端组件设计规格文档
 │   ├── 01-login-page.md        # 登录页组件规格
 │   ├── 02-register-page.md     # 注册页组件规格
@@ -143,7 +145,7 @@ common/      →  Result<T> 统一响应体, BusinessException
 - Hutool 5.8 (工具类)
 - EasyExcel 4.0 (Excel 导入导出)
 - Lombok (`@Data`, `@RequiredArgsConstructor`)
-- Redis 依赖已注释待启用
+- Redis (spring-boot-starter-data-redis, 本地 127.0.0.1:6379)
 
 #### Backend Coding Patterns
 
@@ -273,7 +275,7 @@ CSS 自定义属性定义在 `FRONT/librarySystemFront/src/style.css`，所有�
 ## Key Notes
 
 - **API 路径前缀:** 全部接口以 `/api` 开头 (如 `/api/books`, `/api/auth/login`)
-- **Redis 暂未启用** — `pom.xml` 和 `application.yml` 中已注释，启用时需取消注释并启动 Redis 服务
+- **Redis 已启用** — `spring-boot-starter-data-redis` + Lettuce 连接池，本地 `127.0.0.1:6379`（default 用户、无密码）。用途：① JWT 登出黑名单（`TokenBlacklistService`，key `auth:blacklist:{jti}`, TTL=token 剩余有效期）；② 登录验证码（`CaptchaService`，key `auth:captcha:{key}`, TTL=5min, 一次性使用）；③ 聚合结果缓存（`RedisCacheService`，通用 `getOrCompute(key, loader)` JSON 序列化 + `deleteByPrefix(prefix)` 失效，TTL=5min）——缓存热门图书（`books:hot:{limit}`）、新书（`books:new:{days}:{limit}`）与统计接口（`stat:*`：borrow/circulation/collection/readers/hot），写操作（图书增删改/副本增减/借还续/读者增改）触发失效。启动应用前需先启动 Redis 服务
 - **前端无全局状态管理** — 不使用 Pinia/Vuex，用户信息和 token 存储在 `localStorage`
 - **前端构建含类型检查:** `npm run build` = `vue-tsc -b && vite build` (TypeScript 严格检查)
 - **样式:** 使用纯 CSS + CSS 自定义属性，不含 TailwindCSS 或 SCSS
