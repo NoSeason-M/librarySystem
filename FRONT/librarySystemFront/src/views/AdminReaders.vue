@@ -1,13 +1,39 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, computed } from 'vue'
+import { ref, watch, onMounted, onUnmounted, computed } from 'vue'
 import { listReaders, getReaderTypes, createReader, updateReader, cardAction } from '../api/readers'
 import type { ReaderItem, ReaderType } from '../api/readers'
 import { getCurrentBorrowing } from '../api/borrow'
 
 import http from '../api/index'
+import AppSearchBox from '../components/AppSearchBox.vue'
 
 // ===== Table =====
 const keyword = ref('')
+const readerSuggestions = ref<any[]>([])
+const suggestLoading = ref(false)
+let searchTimer: ReturnType<typeof setTimeout> | null = null
+
+function onSearchInput() {
+  if (searchTimer) clearTimeout(searchTimer)
+  const kw = keyword.value.trim()
+  if (!kw) { readerSuggestions.value = []; return }
+  suggestLoading.value = true
+  searchTimer = setTimeout(async () => {
+    try {
+      const r = await listReaders(kw, undefined, undefined, 1, 8)
+      readerSuggestions.value = r.records || []
+    } catch { readerSuggestions.value = [] } finally { suggestLoading.value = false }
+  }, 300)
+}
+
+function selectReaderSuggestion(r: any) {
+  if (searchTimer) clearTimeout(searchTimer)
+  readerSuggestions.value = []
+  keyword.value = r.realName
+  onSearch()
+}
+
+watch(keyword, () => onSearchInput())
 const readers = ref<ReaderItem[]>([])
 const total = ref(0)
 const currentPage = ref(1)
@@ -268,7 +294,10 @@ onMounted(() => {
   loadReaderTypes()
   document.addEventListener('click', onDocClick, true)
 })
-onUnmounted(() => document.removeEventListener('click', onDocClick, true))
+onUnmounted(() => {
+  document.removeEventListener('click', onDocClick, true)
+  if (searchTimer) clearTimeout(searchTimer)
+})
 </script>
 
 <template>
@@ -277,10 +306,19 @@ onUnmounted(() => document.removeEventListener('click', onDocClick, true))
     <main class="main">
       <!-- Toolbar -->
       <div class="toolbar">
-        <div ref="searchBarRef" class="search-bar" @click="showAdvancedSearch = true">
-          <span class="search-icon">🔍</span>
-          <input v-model="keyword" class="search-input" placeholder="按姓名、读者证号或电话搜索..." @focus="showAdvancedSearch = true" @keyup.enter="onSearch" />
-          <button class="search-btn" @click="onSearch">搜索</button>
+        <div ref="searchBarRef" class="readers-search-wrap" @click="showAdvancedSearch = true">
+          <AppSearchBox
+            v-model="keyword"
+            :suggestions="readerSuggestions"
+            :loading="suggestLoading"
+            placeholder="按姓名、读者证号或电话搜索..."
+            empty-text="未找到相关读者"
+            :suggest-label="(r: any) => r.realName"
+            :suggest-sub="(r: any) => r.readerNo + (r.phone ? ' · ' + r.phone : '')"
+            @focus="showAdvancedSearch = true"
+            @select="selectReaderSuggestion"
+            @search="onSearch"
+          />
         </div>
         <div class="filter-dropdown" @click="typeDropdownOpen = !typeDropdownOpen; statusDropdownOpen = false">
           <span>{{ selectedTypeId ? (readerTypes.find(t => t.id === selectedTypeId)?.name || '全部类型') : '全部类型' }}</span>
@@ -303,7 +341,7 @@ onUnmounted(() => document.removeEventListener('click', onDocClick, true))
               @click.stop="selectedCardStatus = opt.value; statusDropdownOpen = false; onSearch()">{{ opt.label }}</div>
           </div>
         </div>
-        <button class="btn-add" @click="openAddModal">
+        <button v-perm="'reader:create'" class="btn-add" @click="openAddModal">
           <span class="btn-add__icon">+</span><span>新增读者</span>
         </button>
       </div>
@@ -351,8 +389,8 @@ onUnmounted(() => document.removeEventListener('click', onDocClick, true))
           <div class="td-spacer"></div>
           <div class="td td--actions" style="width:150px">
             <button class="btn-action btn-action--view" @click="openDetail(reader)">查看</button>
-            <button class="btn-action btn-action--edit" @click="openEditModal(reader)">编辑</button>
-            <button class="btn-action btn-action--card" @click="openCardModal(reader)">挂失</button>
+            <button v-perm="'reader:edit'" class="btn-action btn-action--edit" @click="openEditModal(reader)">编辑</button>
+            <button v-perm="'reader:card'" class="btn-action btn-action--card" @click="openCardModal(reader)">挂失</button>
           </div>
         </div>
       </div>
@@ -386,19 +424,19 @@ onUnmounted(() => document.removeEventListener('click', onDocClick, true))
           </div>
           <div v-if="cardActionMsg" class="msg" :class="cardActionMsg.includes('更新') ? 'msg--success' : 'msg--error'">{{ cardActionMsg }}</div>
           <div class="card-actions">
-            <button class="card-action-btn" :disabled="cardActionLoading" @click="handleCardAction('lost')">
+            <button v-perm="'reader:card'" class="card-action-btn" :disabled="cardActionLoading" @click="handleCardAction('lost')">
               <span class="card-action-icon" style="color:var(--danger,#F87171)">🔴</span>
               <span>挂失</span>
             </button>
-            <button class="card-action-btn" :disabled="cardActionLoading" @click="handleCardAction('restore')">
+            <button v-perm="'reader:card'" class="card-action-btn" :disabled="cardActionLoading" @click="handleCardAction('restore')">
               <span class="card-action-icon" style="color:var(--success,#34D399)">🟢</span>
               <span>解挂</span>
             </button>
-            <button class="card-action-btn" :disabled="cardActionLoading" @click="handleCardAction('freeze')">
+            <button v-perm="'reader:card'" class="card-action-btn" :disabled="cardActionLoading" @click="handleCardAction('freeze')">
               <span class="card-action-icon" style="color:var(--text-muted,#8A93A6)">⏸️</span>
               <span>冻结</span>
             </button>
-            <button class="card-action-btn" :disabled="cardActionLoading" @click="handleCardAction('unfreeze')">
+            <button v-perm="'reader:card'" class="card-action-btn" :disabled="cardActionLoading" @click="handleCardAction('unfreeze')">
               <span class="card-action-icon" style="color:var(--accent,#6366F1)">▶️</span>
               <span>解冻</span>
             </button>
@@ -444,7 +482,7 @@ onUnmounted(() => document.removeEventListener('click', onDocClick, true))
         </div>
         <div class="modal__footer">
           <button class="btn-cancel" @click="showAddModal = false">取消</button>
-          <button class="btn-primary" :disabled="saving" @click="submitAdd">
+          <button v-perm="'reader:create'" class="btn-primary" :disabled="saving" @click="submitAdd">
             <span v-if="saving" class="spinner"></span><span v-else>创建读者</span>
           </button>
         </div>
@@ -488,7 +526,7 @@ onUnmounted(() => document.removeEventListener('click', onDocClick, true))
         </div>
         <div class="modal__footer">
           <button class="btn-cancel" @click="showEditModal = false">取消</button>
-          <button class="btn-primary" :disabled="editLoading" @click="submitEdit">
+          <button v-perm="'reader:edit'" class="btn-primary" :disabled="editLoading" @click="submitEdit">
             <span v-if="editLoading" class="spinner"></span><span v-else>保存修改</span>
           </button>
         </div>
@@ -561,13 +599,7 @@ onUnmounted(() => document.removeEventListener('click', onDocClick, true))
 
 /* Toolbar */
 .toolbar { display: flex; gap: 12px; align-items: center; position: relative; }
-.search-bar { display: flex; align-items: center; gap: 8px; width: 480px; padding: 4px 6px 4px 20px; border-radius: 999px; background: var(--bg-secondary, #F3F5FA); border: 1.5px solid var(--border, #E0E4EE); transition: border-color 0.15s; }
-.search-bar .search-icon { font-size: 16px; color: var(--text-muted, #8A93A6); flex-shrink: 0; }
-.search-bar .search-input { flex: 1; height: 36px; background: transparent; border: none; outline: none; font-family: var(--font-sans, Inter); font-size: 14px; color: var(--text-primary, #1A1F36); }
-.search-bar .search-input::placeholder { color: var(--text-muted, #8A93A6); }
-.search-bar:focus-within { border-color: var(--accent, #6366F1); }
-.search-bar .search-btn { padding: 10px 20px; border-radius: 999px; background: var(--accent, #6366F1); color: var(--text-inverse, #FFF); font-family: var(--font-sans, Inter); font-size: 13px; font-weight: 600; border: none; cursor: pointer; white-space: nowrap; flex-shrink: 0; transition: opacity 0.15s; }
-.search-bar .search-btn:hover { opacity: 0.9; }
+.readers-search-wrap { width: 480px; max-width: 100%; }
 
 .filter-dropdown { position: relative; display: flex; align-items: center; justify-content: space-between; width: 140px; padding: 10px 14px; border-radius: 10px; background: var(--bg-primary, #FFF); border: 1.5px solid var(--border, #E0E4EE); font-family: var(--font-sans, Inter); font-size: 13px; color: var(--text-secondary, #5A6478); cursor: pointer; user-select: none; }
 .filter-arrow { font-size: 10px; color: var(--text-muted, #8A93A6); }

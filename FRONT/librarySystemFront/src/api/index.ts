@@ -70,6 +70,9 @@ async function doRefreshToken(): Promise<void> {
   const data = res.data.data as any
   localStorage.setItem('accessToken', data.accessToken)
   localStorage.setItem('refreshToken', data.refreshToken)
+  if (data.roles) localStorage.setItem('roles', JSON.stringify(data.roles))
+  if (data.permissions) localStorage.setItem('permissions', JSON.stringify(data.permissions))
+  if (data.menus) localStorage.setItem('menus', JSON.stringify(data.menus))
 }
 
 let isRefreshing = false

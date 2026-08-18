@@ -64,7 +64,7 @@ onMounted(() => { loadDicts() })
         <div class="dict-items">
           <div v-if="!selectedDict" class="table-empty">请从左侧选择一个字典</div>
           <template v-else>
-            <div class="dict-header"><h2 class="dict-title">{{ selectedDict.dictName }} <span class="dict-code-inline">({{ selectedDict.dictCode }})</span></h2><button class="btn-primary btn-sm--text" @click="openCreateItem">+ 添加项</button></div>
+            <div class="dict-header"><h2 class="dict-title">{{ selectedDict.dictName }} <span class="dict-code-inline">({{ selectedDict.dictCode }})</span></h2><button v-perm="'system:dict:create'" class="btn-primary btn-sm--text" @click="openCreateItem">+ 添加项</button></div>
             <div class="table">
               <div class="table-head"><span class="th" style="width:60px">ID</span><span class="th" style="width:140px">标签</span><span class="th" style="width:140px">值</span><span class="th" style="width:60px">排序</span><span class="th" style="width:60px">默认</span><span class="th-spacer"></span><span class="th th--right" style="width:120px">操作</span></div>
               <div v-if="items.length === 0" class="table-empty">暂无数据</div>
@@ -75,7 +75,7 @@ onMounted(() => { loadDicts() })
                 <span class="td td--secondary" style="width:60px">{{ item.sort }}</span>
                 <span class="td td--secondary" style="width:60px"><span v-if="item.defaultFlag" class="status-badge" style="background:var(--accent,#6366F1);padding:2px 8px;border-radius:999px;font-size:10px;color:#FFF">默认</span></span>
                 <div class="td-spacer"></div>
-                <div class="td td--actions" style="width:120px"><button class="btn-sm btn-sm--edit" @click="openEditItem(item)">编辑</button><button class="btn-sm btn-sm--del" @click="handleDeleteItem(item.id)">删除</button></div>
+                <div class="td td--actions" style="width:120px"><button v-perm="'system:dict:edit'" class="btn-sm btn-sm--edit" @click="openEditItem(item)">编辑</button><button v-perm="'system:dict:delete'" class="btn-sm btn-sm--del" @click="handleDeleteItem(item.id)">删除</button></div>
               </div>
             </div>
           </template>
@@ -94,7 +94,7 @@ onMounted(() => { loadDicts() })
           </div>
           <div class="field"><label class="field-label">排序</label><div class="input-box"><input v-model.number="itemForm.sort" type="number" placeholder="0" /></div></div>
         </div>
-        <div class="modal__footer"><button class="btn-cancel" @click="showItemModal = false">取消</button><button class="btn-primary" :disabled="itemSaving" @click="submitItem"><span v-if="itemSaving" class="spinner"></span><span v-else>保存</span></button></div>
+        <div class="modal__footer"><button class="btn-cancel" @click="showItemModal = false">取消</button><button v-perm="['system:dict:create','system:dict:edit']" class="btn-primary" :disabled="itemSaving" @click="submitItem"><span v-if="itemSaving" class="spinner"></span><span v-else>保存</span></button></div>
       </div>
     </div>
   </div>

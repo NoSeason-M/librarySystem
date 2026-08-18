@@ -4,6 +4,7 @@ import { useRouter, useRoute } from 'vue-router'
 import AppLogo from '../components/AppLogo.vue'
 import NotifBell from '../components/NotifBell.vue'
 import { doLogout } from '../api/auth'
+import { hasMenu } from '../directives/permission'
 
 const router = useRouter()
 const route = useRoute()
@@ -36,31 +37,27 @@ async function handleLogout() {
 onMounted(() => document.addEventListener('click', handleClickOutside))
 onUnmounted(() => document.removeEventListener('click', handleClickOutside))
 
-// Get user roles from localStorage
-const userRoles = computed(() => {
-  try { return JSON.parse(localStorage.getItem('roles') || '[]') as string[] }
-  catch { return [] }
-})
-
-function hasRole(roles: string[]): boolean {
-  return roles.some(r => userRoles.value.includes(r))
-}
-
+/**
+ * 侧边栏按「顶级菜单授权」显隐：menuId 对应 sys_menu 顶级目录 id，
+ * 是否显示由该用户各角色在 sys_role_menu 中被授予的顶级菜单决定（登录/刷新时写入 localStorage.menus）。
+ * 工作台=1 流通管理=2 图书管理=3 读者管理=4 统计分析=5 系统管理=6 推荐管理=8 罚款管理=13
+ */
 interface NavItem {
-  icon: string; label: string; route?: string; roles: string[]
+  icon: string; label: string; route?: string; menuId?: number
 }
 
 const allNavItems: NavItem[] = [
-  { icon: '📊', label: '工作台', route: '/admin', roles: ['ROLE_ADMIN', 'ROLE_LIBRARIAN', 'ROLE_CATALOGER'] },
-  { icon: '📖', label: '借还管理', route: '/admin/borrow-return', roles: ['ROLE_ADMIN', 'ROLE_LIBRARIAN'] },
-  { icon: '📚', label: '图书管理', route: '/admin/books', roles: ['ROLE_ADMIN', 'ROLE_CATALOGER'] },
-  { icon: '👥', label: '读者管理', route: '/admin/readers', roles: ['ROLE_ADMIN', 'ROLE_LIBRARIAN'] },
-  { icon: '📈', label: '统计分析', route: '/admin/statistics', roles: ['ROLE_ADMIN', 'ROLE_LIBRARIAN', 'ROLE_CATALOGER'] },
-  { icon: '💰', label: '罚款管理', route: '/admin/fines', roles: ['ROLE_ADMIN', 'ROLE_LIBRARIAN'] },
-  { icon: '⚙️', label: '系统设置', route: '/admin/settings', roles: ['ROLE_ADMIN'] },
+  { icon: '📊', label: '工作台', route: '/admin', menuId: 1 },
+  { icon: '📖', label: '借还管理', route: '/admin/borrow-return', menuId: 2 },
+  { icon: '📚', label: '图书管理', route: '/admin/books', menuId: 3 },
+  { icon: '⭐', label: '推荐管理', route: '/admin/recommendations', menuId: 8 },
+  { icon: '👥', label: '读者管理', route: '/admin/readers', menuId: 4 },
+  { icon: '📈', label: '统计分析', route: '/admin/statistics', menuId: 5 },
+  { icon: '💰', label: '罚款管理', route: '/admin/fines', menuId: 13 },
+  { icon: '⚙️', label: '系统设置', route: '/admin/settings', menuId: 6 },
 ]
 
-const adminNav = computed(() => allNavItems.filter(item => hasRole(item.roles)))
+const adminNav = computed(() => allNavItems.filter(item => hasMenu(item.menuId)))
 
 function navigateTo(item: NavItem) {
   if (item.route) router.push(item.route)
@@ -76,6 +73,7 @@ function isActive(item: NavItem): boolean {
 const titleMap: Record<string, string> = {
   '/admin': '工作台',
   '/admin/books': '图书管理',
+  '/admin/recommendations': '推荐管理',
   '/admin/books/location': '馆藏地点管理',
   '/admin/books/publisher': '出版社管理',
   '/admin/borrow-return': '借还管理',
@@ -126,12 +124,12 @@ const pageTitle = computed(() => {
         <h1 class="topbar__title">{{ pageTitle }}</h1>
         <div class="topbar__actions">
           <NotifBell />
-          <button class="topbar__icon" title="系统设置" @click="router.push('/admin/settings')">⚙️</button>
+          <button v-if="hasMenu(6)" class="topbar__icon" title="系统设置" @click="router.push('/admin/settings')">⚙️</button>
           <div class="user-menu" @click.stop="toggleUserMenu">
             <div class="topbar__avatar">{{ userInitials }}</div>
             <transition name="fade">
               <div v-if="showUserMenu" class="user-menu__dropdown">
-                <div class="user-menu__item" @click="router.push('/admin/settings')">⚙️ 系统设置</div>
+                <div v-if="hasMenu(6)" class="user-menu__item" @click="router.push('/admin/settings')">⚙️ 系统设置</div>
                 <div class="user-menu__divider"></div>
                 <div class="user-menu__item user-menu__item--danger" @click="handleLogout">⏻ 退出登录</div>
               </div>

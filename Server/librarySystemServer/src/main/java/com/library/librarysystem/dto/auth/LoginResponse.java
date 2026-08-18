@@ -17,6 +17,7 @@ public class LoginResponse {
     private String avatar;
     private List<String> roles;
     private List<String> permissions;
+    private List<Long> menus;
 
     // Getters
     public String getAccessToken() { return accessToken; }
@@ -30,6 +31,7 @@ public class LoginResponse {
     public String getAvatar() { return avatar; }
     public List<String> getRoles() { return roles; }
     public List<String> getPermissions() { return permissions; }
+    public List<Long> getMenus() { return menus; }
 
     // Setters
     public void setAccessToken(String accessToken) { this.accessToken = accessToken; }
@@ -43,6 +45,7 @@ public class LoginResponse {
     public void setAvatar(String avatar) { this.avatar = avatar; }
     public void setRoles(List<String> roles) { this.roles = roles; }
     public void setPermissions(List<String> permissions) { this.permissions = permissions; }
+    public void setMenus(List<Long> menus) { this.menus = menus; }
 
     public static LoginResponseBuilder builder() { return new LoginResponseBuilder(); }
 
@@ -59,6 +62,7 @@ public class LoginResponse {
         public LoginResponseBuilder avatar(String v) { r.avatar = v; return this; }
         public LoginResponseBuilder roles(List<String> v) { r.roles = v; return this; }
         public LoginResponseBuilder permissions(List<String> v) { r.permissions = v; return this; }
+        public LoginResponseBuilder menus(List<Long> v) { r.menus = v; return this; }
         public LoginResponse build() { return r; }
     }
 }

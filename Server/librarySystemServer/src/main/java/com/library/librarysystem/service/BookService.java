@@ -49,13 +49,33 @@ public class BookService {
     // ==================== Admin CRUD ====================
 
     public Map<String, Object> listAdminBooks(String keyword, String author, String isbn, Long categoryId, String publisher, String language, String binding, String yearStart, String yearEnd, String statusFilter, int page, int size) {
+        // 分页由 MybatisPlusConfig 注册的全局分页插件处理；这里把前端传入的搜索条件全部应用，
+        // 保证分页总数与筛选结果一致。
         LambdaQueryWrapper<BookInfo> qw = new LambdaQueryWrapper<>();
         if (keyword != null && !keyword.isEmpty()) {
             qw.and(w -> w.like(BookInfo::getTitle, keyword)
                     .or().like(BookInfo::getAuthor, keyword)
                     .or().like(BookInfo::getIsbn, keyword));
         }
+        if (author != null && !author.isEmpty()) qw.like(BookInfo::getAuthor, author);
+        if (isbn != null && !isbn.isEmpty()) qw.like(BookInfo::getIsbn, isbn);
+        if (categoryId != null) qw.eq(BookInfo::getCategoryId, categoryId);
+        if (publisher != null && !publisher.isEmpty()) {
+            qw.apply("publisher_id IN (SELECT id FROM publisher WHERE name LIKE {0})", "%" + publisher + "%");
+        }
+        if (language != null && !language.isEmpty()) qw.eq(BookInfo::getLanguage, language);
+        if (binding != null && !binding.isEmpty()) qw.eq(BookInfo::getBinding, binding);
+        if (yearStart != null && !yearStart.isEmpty()) qw.ge(BookInfo::getPublishDate, LocalDate.parse(yearStart + "-01-01"));
+        if (yearEnd != null && !yearEnd.isEmpty()) qw.le(BookInfo::getPublishDate, LocalDate.parse(yearEnd + "-12-31"));
+        if (statusFilter != null && !statusFilter.isEmpty()) {
+            if ("available".equals(statusFilter)) {
+                qw.gt(BookInfo::getAvailableCopies, 0);
+            } else if ("borrowed".equals(statusFilter)) {
+                qw.le(BookInfo::getAvailableCopies, 0);
+            }
+        }
         qw.orderByDesc(BookInfo::getCreateTime);
+
         IPage<BookInfo> p = bookInfoMapper.selectPage(new Page<>(page, size), qw);
         List<Map<String, Object>> records = p.getRecords().stream().map(this::toAdminItem).collect(Collectors.toList());
         Map<String, Object> result = new HashMap<>();
@@ -168,6 +188,19 @@ public class BookService {
         if (book == null) throw new BusinessException("Book not found");
         bookInfoMapper.deleteById(id);
         bookCopyMapper.delete(new LambdaQueryWrapper<BookCopy>().eq(BookCopy::getBookId, id));
+        invalidateCache();
+    }
+
+    /** 图书上下架：status=1 上架，status=0 下架（下架后从检索/热门/新书隐藏） */
+    @Transactional
+    public void changeStatus(Long id, Integer status) {
+        if (status == null || (status != 0 && status != 1)) {
+            throw new BusinessException("Invalid status: must be 0 (off shelf) or 1 (on shelf)");
+        }
+        BookInfo book = bookInfoMapper.selectById(id);
+        if (book == null) throw new BusinessException("Book not found");
+        book.setStatus(status);
+        bookInfoMapper.updateById(book);
         invalidateCache();
     }
 
@@ -377,6 +410,10 @@ public class BookService {
         if (yearEnd != null && !yearEnd.isEmpty()) {
             qw.le(BookInfo::getPublishDate, java.time.LocalDate.parse(yearEnd + "-12-31"));
         }
+        // 仅看可借：改为服务端过滤，保证分页后结果与总数一致
+        if (Boolean.TRUE.equals(availableOnly)) {
+            qw.gt(BookInfo::getAvailableCopies, 0);
+        }
 
         // Sorting
         if (sort != null && !sort.isEmpty()) {
@@ -393,19 +430,6 @@ public class BookService {
 
         IPage<BookInfo> p = bookInfoMapper.selectPage(new Page<>(page, size), qw);
         List<Map<String, Object>> records = p.getRecords().stream().map(this::toBookItem).collect(Collectors.toList());
-
-        // If availableOnly is true, filter to only books with available copies
-        if (Boolean.TRUE.equals(availableOnly)) {
-            records = records.stream()
-                    .filter(r -> {
-                        Integer avail = (Integer) r.get("availableCopies");
-                        return avail != null && avail > 0;
-                    })
-                    .collect(Collectors.toList());
-            // Adjust total
-            long availTotal = records.size();
-            // If filtering reduced results, we'd need recount, but keep simple for now
-        }
 
         Map<String, Object> result = new HashMap<>();
         result.put("records", records); result.put("total", p.getTotal());

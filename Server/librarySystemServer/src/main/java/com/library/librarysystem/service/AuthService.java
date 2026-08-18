@@ -10,7 +10,6 @@ import com.library.librarysystem.security.UserDetailsImpl;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +26,7 @@ public class AuthService {
     private final SysUserMapper userMapper;
     private final SysRoleMapper roleMapper;
     private final SysUserRoleMapper userRoleMapper;
+    private final SysMenuMapper menuMapper;
     private final ReaderMapper readerMapper;
     private final ReaderTypeMapper readerTypeMapper;
     private final CaptchaService captchaService;
@@ -95,7 +95,8 @@ public class AuthService {
                 .email(user.getEmail())
                 .phone(user.getPhone())
                 .roles(roleCodes)
-                .permissions(List.of())
+                .permissions(getUserPermissions(user.getId()))
+                .menus(getUserTopMenus(user.getId()))
                 .build();
     }
 
@@ -181,7 +182,8 @@ public class AuthService {
                 .email(user.getEmail())
                 .phone(user.getPhone())
                 .roles(roleCodes)
-                .permissions(List.of())
+                .permissions(getUserPermissions(user.getId()))
+                .menus(getUserTopMenus(user.getId()))
                 .build();
     }
 
@@ -216,7 +218,8 @@ public class AuthService {
                 .username(user.getUsername())
                 .realName(user.getRealName())
                 .roles(roleCodes)
-                .permissions(List.of())
+                .permissions(getUserPermissions(user.getId()))
+                .menus(getUserTopMenus(user.getId()))
                 .build();
     }
 
@@ -246,9 +249,8 @@ public class AuthService {
      */
     public LoginResponse getCurrentUser(UserDetailsImpl userDetails) {
         SysUser user = userMapper.selectById(userDetails.getId());
-        List<String> roleCodes = userDetails.getAuthorities().stream()
-                .map(GrantedAuthority::getAuthority)
-                .collect(Collectors.toList());
+        // 只返回真正的角色码；权限码走 permissions 字段（避免 roles 混入按钮权限）
+        List<String> roleCodes = getUserRoleCodes(user.getId());
 
         return LoginResponse.builder()
                 .userId(user.getId())
@@ -257,7 +259,8 @@ public class AuthService {
                 .email(user.getEmail())
                 .phone(user.getPhone())
                 .roles(roleCodes)
-                .permissions(List.of())
+                .permissions(getUserPermissions(user.getId()))
+                .menus(getUserTopMenus(user.getId()))
                 .build();
     }
 
@@ -274,6 +277,14 @@ public class AuthService {
                 })
                 .filter(r -> r != null)
                 .collect(Collectors.toList());
+    }
+
+    private List<String> getUserPermissions(Long userId) {
+        return menuMapper.selectPermissionCodesByUserId(userId);
+    }
+
+    private List<Long> getUserTopMenus(Long userId) {
+        return menuMapper.selectTopMenuIdsByUserId(userId);
     }
 
     /**

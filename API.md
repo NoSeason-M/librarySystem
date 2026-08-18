@@ -147,7 +147,56 @@ POST /auth/login
 }
 ```
 
-### 2.2 登出
+### 2.2 注册
+
+```
+POST /auth/register
+```
+
+**权限：** 无需认证
+
+**请求体：**
+
+```json
+{
+  "username": "zhangsan",
+  "realName": "张三",
+  "email": "zhangsan@example.com",
+  "phone": "13800138000",
+  "readerType": "STUDENT",
+  "password": "abc123",
+  "confirmPassword": "abc123"
+}
+```
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| username | String | 是 | 用户名(3~50字符) |
+| realName | String | 是 | 真实姓名 |
+| email | String | 是 | 邮箱(需唯一) |
+| phone | String | 否 | 手机号 |
+| readerType | String | 是 | 读者类型编码(STUDENT/TEACHER/STAFF/EXTERNAL) |
+| password | String | 是 | 密码(至少6位) |
+| confirmPassword | String | 是 | 确认密码(需与 password 一致) |
+
+**说明：** 注册成功后自动分配 ROLE_READER 角色并创建对应读者记录，同时自动登录，直接返回 Token。
+
+**响应数据：** 与 2.1 登录相同，返回 `LoginResponse`：
+
+```json
+{
+  "accessToken": "eyJhbGciOiJIUzI1NiIs...",
+  "expiresIn": 7200,
+  "refreshToken": "bmV3IHJlZnJlcyB0b2tl...",
+  "userId": 5,
+  "username": "zhangsan",
+  "realName": "张三",
+  "roles": ["ROLE_READER"],
+  "permissions": []
+}
+```
+
+### 2.3 登出
 
 ```
 POST /auth/logout
@@ -159,7 +208,7 @@ POST /auth/logout
 
 **响应：** 标准成功响应
 
-### 2.3 刷新 Token
+### 2.4 刷新 Token
 
 ```
 POST /auth/refresh
@@ -185,7 +234,7 @@ POST /auth/refresh
 }
 ```
 
-### 2.4 获取验证码
+### 2.5 获取验证码
 
 ```
 GET /auth/captcha
@@ -202,7 +251,7 @@ GET /auth/captcha
 }
 ```
 
-### 2.5 获取当前登录用户信息
+### 2.6 获取当前登录用户信息
 
 ```
 GET /auth/me
@@ -226,7 +275,7 @@ GET /auth/me
 }
 ```
 
-### 2.6 修改密码
+### 2.7 修改密码
 
 ```
 PUT /auth/password
@@ -241,6 +290,33 @@ PUT /auth/password
   "oldPassword": "old123",
   "newPassword": "new456",
   "confirmPassword": "new456"
+}
+```
+
+### 2.8 忘记密码（邮箱重置）
+
+```
+POST /auth/forgot-password
+```
+
+**权限：** 无需认证
+
+**请求体：**
+
+```json
+{
+  "email": "zhangsan@example.com"
+}
+```
+
+**说明：** 通过邮箱重置密码，重置后返回临时新密码（由系统生成）。正式环境应改为发送邮件，此处仅供演示直接返回。
+
+**响应数据：**
+
+```json
+{
+  "message": "Password has been reset. Please check the new password below.",
+  "newPassword": "eK7vPq2x"
 }
 ```
 
@@ -402,6 +478,8 @@ GET /books/{id}/copies
 
 ### 3.4 ISBN 查重
 
+> ⚠️ **无独立接口：** ISBN 查重功能已实现但没有专用查询接口——`book_info.isbn` 建有唯一索引（uk_isbn），新增/编辑图书（3.5/3.6）时若 ISBN 重复，数据库约束会直接拒绝并返回错误提示。
+
 ```
 GET /books/check-isbn?isbn=9787536692930
 ```
@@ -510,9 +588,10 @@ PUT /books/{id}/status
 
 | 值 | 含义 |
 |---|---|
-| 0 | 下架(读者端不可见) |
+| 0 | 下架（读者端不可见） |
 | 1 | 上架 |
-| 2 | 待审核 |
+
+**说明：** 下架后图书自动从公开检索（3.1）、热门（3.12）、新书（3.13）、导出（3.11）中隐藏；管理端列表（3.14）仍可见并标记「已下架」。非法值（非 0/1）返回业务错误。
 
 ### 3.8 删除图书
 
@@ -632,6 +711,115 @@ GET /books/new-arrivals?days=30&limit=10
 ```
 
 **权限：** 无需认证（首页展示）
+
+### 3.14 管理端图书列表
+
+```
+GET /books/admin/list?keyword=三体&categoryId=1&page=1&size=10
+```
+
+**权限：** ROLE_ADMIN / ROLE_CATALOGER
+
+**请求参数：**
+
+| 参数 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| keyword | String | 否 | 关键词(书名/作者/ISBN 模糊) |
+| author | String | 否 | 作者 |
+| isbn | String | 否 | ISBN |
+| categoryId | Long | 否 | 分类ID |
+| publisher | String | 否 | 出版社名称(模糊) |
+| language | String | 否 | 语种 |
+| binding | String | 否 | 装帧 |
+| yearStart | String | 否 | 出版年份起始 |
+| yearEnd | String | 否 | 出版年份结束 |
+| statusFilter | String | 否 | 状态过滤 |
+| page | Int | 否 | 页码(默认1) |
+| size | Int | 否 | 每页条数(默认10) |
+
+**响应数据：** 标准分页结构，`records` 内每项比 3.1 多出 `totalCopies` / `availableCopies` / `status` 字段：
+
+```json
+{
+  "code": 200,
+  "message": "success",
+  "data": {
+    "records": [
+      {
+        "id": 1,
+        "title": "三体",
+        "author": "刘慈欣",
+        "isbn": "9787536692930",
+        "totalCopies": 3,
+        "availableCopies": 2,
+        "status": 1,
+        "coverUrl": "/uploads/covers/1.jpg"
+      }
+    ],
+    "total": 1,
+    "size": 10,
+    "current": 1,
+    "pages": 1
+  },
+  "timestamp": 1700000000000
+}
+```
+
+### 3.15 新增副本
+
+```
+POST /books/{id}/copies
+```
+
+**权限：** ROLE_ADMIN / ROLE_CATALOGER
+
+**请求体：**
+
+```json
+{
+  "barcode": "9787536692930003",
+  "locationId": 2,
+  "price": 39.5,
+  "source": "采购"
+}
+```
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| barcode | String | 是 | 条码(需全局唯一) |
+| locationId | Long | 否 | 馆藏地点ID |
+| price | BigDecimal | 否 | 副本价格 |
+| source | String | 否 | 来源 |
+
+**说明：** 新增后图书 `totalCopies` / `availableCopies` 各 +1。
+
+**响应数据：**
+
+```json
+{
+  "code": 200,
+  "message": "success",
+  "data": {
+    "id": 12,
+    "barcode": "9787536692930003",
+    "status": "in",
+    "locationName": "三楼文学区"
+  },
+  "timestamp": 1700000000000
+}
+```
+
+### 3.16 删除副本
+
+```
+DELETE /books/copies/{copyId}
+```
+
+**权限：** ROLE_ADMIN / ROLE_CATALOGER
+
+**说明：** 仅可删除状态为 `in`(在馆) 的副本；删除后图书 `totalCopies` / `availableCopies` 各 -1。
+
+**响应：** 标准成功响应
 
 ---
 
@@ -941,6 +1129,8 @@ GET /borrow/history?readerNo=RD20260001&page=1&size=10
 
 ### 5.6 逾期列表
 
+> ⚠️ **无独立列表接口：** 后端未提供 `/borrow/overdue`。逾期信息已可从真实接口获取：5.5 借阅历史（逾期归还记录）、5.8 读者借阅摘要（overdueCount）、7.5 罚款统计（逾期罚款金额）。
+
 ```
 GET /borrow/overdue?page=1&size=10
 ```
@@ -949,11 +1139,162 @@ GET /borrow/overdue?page=1&size=10
 
 ### 5.7 获取借阅记录详情
 
+> ⚠️ **无独立详情接口：** 后端未提供 `/borrow/record/{id}`。借阅记录列表与状态通过 5.4 当前借阅、5.5 借阅历史获取。
+
 ```
 GET /borrow/record/{id}
 ```
 
 **权限：** ROLE_LIBRARIAN, ROLE_ADMIN
+
+### 5.8 读者借阅摘要
+
+```
+GET /borrow/summary?readerNo=RD20260001
+```
+
+**权限：** 读者本人 / ROLE_LIBRARIAN / ROLE_ADMIN
+
+**请求参数：**
+
+| 参数 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| readerNo | String | 是 | 读者证号 |
+
+**响应数据：**
+
+```json
+{
+  "code": 200,
+  "message": "success",
+  "data": {
+    "currentBorrowed": 2,
+    "overdueCount": 1,
+    "pendingReservationCount": 0,
+    "unpaidFineAmount": 5.0
+  },
+  "timestamp": 1700000000000
+}
+```
+
+### 5.9 校验读者（借书第一步）
+
+```
+POST /borrow/check-reader
+```
+
+**权限：** ROLE_ADMIN / ROLE_LIBRARIAN
+
+**请求体：**
+
+```json
+{
+  "readerNo": "RD20260001"
+}
+```
+
+**响应数据：** 返回读者信息及借阅配额，用于借书界面展示与校验：
+
+```json
+{
+  "code": 200,
+  "message": "success",
+  "data": {
+    "readerId": 3,
+    "readerNo": "RD20260001",
+    "realName": "张三",
+    "readerTypeName": "学生",
+    "maxBorrow": 5,
+    "borrowDays": 30,
+    "currentBorrowed": 2,
+    "overdueCount": 0,
+    "cardStatus": 1,
+    "cardStatusLabel": "正常"
+  },
+  "timestamp": 1700000000000
+}
+```
+
+### 5.10 校验条码可借（借书第二步）
+
+```
+POST /borrow/check-barcode
+```
+
+**权限：** ROLE_ADMIN / ROLE_LIBRARIAN
+
+**请求体：**
+
+```json
+{
+  "barcode": "9787536692930001"
+}
+```
+
+**说明：** 校验条码对应副本是否在馆可借，返回书目信息。
+
+**响应数据：**
+
+```json
+{
+  "code": 200,
+  "message": "success",
+  "data": {
+    "bookCopyId": 11,
+    "bookInfoId": 1,
+    "barcode": "9787536692930001",
+    "title": "三体",
+    "author": "刘慈欣",
+    "coverUrl": "/uploads/covers/1.jpg",
+    "isbn": "9787536692930"
+  },
+  "timestamp": 1700000000000
+}
+```
+
+### 5.11 还书查询
+
+```
+POST /borrow/find-return
+```
+
+**权限：** ROLE_ADMIN / ROLE_LIBRARIAN
+
+**请求体：**
+
+```json
+{
+  "barcode": "9787536692930001"
+}
+```
+
+**说明：** 根据条码查询对应借阅记录，用于还书界面展示读者与逾期信息。
+
+**响应数据：**
+
+```json
+{
+  "code": 200,
+  "message": "success",
+  "data": {
+    "borrowRecordId": 101,
+    "barcode": "9787536692930001",
+    "bookInfoId": 1,
+    "title": "三体",
+    "author": "刘慈欣",
+    "coverUrl": "/uploads/covers/1.jpg",
+    "readerId": 3,
+    "readerNo": "RD20260001",
+    "readerName": "张三",
+    "borrowDate": "2026-07-20",
+    "dueDate": "2026-08-19",
+    "isOverdue": false,
+    "overdueDays": 0,
+    "fineAmount": 0
+  },
+  "timestamp": 1700000000000
+}
+```
 
 ---
 
@@ -1067,6 +1408,46 @@ POST /reservations/{id}/pickup
 
 **说明：** 读者到馆后，管理员执行此操作。系统自动将预约状态改为「已完成」，同时创建一条借阅记录。
 
+### 6.5 管理端预约列表
+
+```
+GET /reservations/admin/list?status=ready
+```
+
+**权限：** ROLE_ADMIN / ROLE_LIBRARIAN
+
+**请求参数：**
+
+| 参数 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| status | String | 否 | 按状态过滤(waiting/ready/fulfilled/cancelled/expired) |
+
+**说明：** 读取前会自动清理已过期的待取书预约（ready → expired 并释放副本）。
+
+**响应数据：** 返回全部预约记录（非分页），按预约时间倒序：
+
+```json
+{
+  "code": 200,
+  "message": "success",
+  "data": [
+    {
+      "id": 1,
+      "readerId": 3,
+      "readerNo": "RD20260001",
+      "readerName": "张三",
+      "bookInfoId": 1,
+      "bookTitle": "三体",
+      "bookCopyId": 11,
+      "status": "ready",
+      "reserveDate": "2026-08-18T10:00:00",
+      "pickLocationName": "三楼文学区"
+    }
+  ],
+  "timestamp": 1700000000000
+}
+```
+
 ---
 
 ## 7. 罚款模块
@@ -1158,6 +1539,39 @@ PUT /fines/batch-waive
   "waiveReason": "系统维护期间逾期"
 }
 ```
+
+### 7.5 罚款统计摘要
+
+```
+GET /fines/summary
+```
+
+**权限：** ROLE_ADMIN / ROLE_LIBRARIAN
+
+**说明：** 管理端罚款页面顶部统计卡片数据。
+
+**响应数据：**
+
+```json
+{
+  "code": 200,
+  "message": "success",
+  "data": {
+    "unpaidCount": 3,
+    "unpaidAmount": 15.5,
+    "thisMonthCount": 2,
+    "paidThisMonth": 10.0
+  },
+  "timestamp": 1700000000000
+}
+```
+
+| 字段 | 说明 |
+|---|---|
+| unpaidCount | 未缴纳未豁免罚款条数 |
+| unpaidAmount | 未缴罚款总金额 |
+| thisMonthCount | 本月新增罚款条数 |
+| paidThisMonth | 本月已缴金额 |
 
 ---
 
@@ -1256,16 +1670,27 @@ POST /readers
 PUT /readers/{id}
 ```
 
-### 8.4 挂失/解挂读者证
+### 8.4 读者证状态管理（挂失/解挂/冻结/解冻）
 
 ```
 PUT /readers/{id}/card
 {
-  "action": "lost"  // lost=挂失, restore=解挂
+  "action": "freeze"
 }
 ```
 
+**权限：** ROLE_LIBRARIAN, ROLE_ADMIN
+
+| action | 含义 | 结果 cardStatus |
+|---|---|---|
+| lost | 挂失 | 0=遗失 |
+| restore | 解挂 | 1=正常 |
+| freeze | 冻结 | 2=冻结 |
+| unfreeze | 解冻 | 1=正常 |
+
 ### 8.5 冻结/解冻读者
+
+> ⚠️ **未实现：** 独立端点 `/readers/{id}/freeze` 不存在。冻结/解冻功能已并入 8.4，通过 `PUT /readers/{id}/card` 传 `action: freeze` / `unfreeze` 实现。
 
 ```
 PUT /readers/{id}/freeze
@@ -1277,11 +1702,15 @@ PUT /readers/{id}/freeze
 
 ### 8.6 重置读者密码
 
+> ⚠️ **路径不同：** `/readers/{id}/reset-pwd` 不存在。管理员重置密码的真实接口是 `PUT /system/users/{id}/reset-pwd`（见 10.1）——读者关联系统用户，通过重置其 sys_user 密码实现；读者本人忘记密码走 2.8 邮箱重置。
+
 ```
 PUT /readers/{id}/reset-pwd
 ```
 
 ### 8.7 获取读者借阅概况
+
+> ⚠️ **未实现：** 后端无此接口。替代接口为 5.8 `GET /borrow/summary`（按 readerNo 查询，返回当前借阅/逾期/待取预约/未缴罚款）。
 
 ```
 GET /readers/{id}/summary
@@ -1308,6 +1737,8 @@ GET /readers/{id}/summary
 
 ### 8.8 读者类型配置管理
 
+> ⚠️ **未实现：** `/reader-types` 路径不存在，仅存在只读查询接口 `GET /readers/types`（见 8.9），类型增删改未实现。
+
 ```
 GET     /reader-types              # 获取所有读者类型
 POST    /reader-types              # 新增
@@ -1332,6 +1763,129 @@ DELETE  /reader-types/{id}          # 删除
   "sort": 5
 }
 ```
+
+### 8.9 读者类型列表
+
+```
+GET /readers/types
+```
+
+**权限：** 任意已认证角色（借书校验、注册页也用到）
+
+**说明：** 目前仅实现只读查询接口，读者类型的增删改未在 `/reader-types` 落地（见 8.8 说明）。
+
+**响应数据：**
+
+```json
+{
+  "code": 200,
+  "message": "success",
+  "data": [
+    {
+      "id": 1,
+      "name": "学生",
+      "code": "STUDENT",
+      "maxBorrow": 5,
+      "borrowDays": 30
+    }
+  ],
+  "timestamp": 1700000000000
+}
+```
+
+### 8.10 读者详情
+
+```
+GET /readers/{id}
+```
+
+**权限：** ROLE_ADMIN / ROLE_LIBRARIAN
+
+**响应数据：**
+
+```json
+{
+  "code": 200,
+  "message": "success",
+  "data": {
+    "id": 3,
+    "userId": 5,
+    "readerNo": "RD20260001",
+    "realName": "张三",
+    "email": "zhangsan@example.com",
+    "phone": "13800138000",
+    "readerTypeId": 1,
+    "readerTypeName": "学生",
+    "maxBorrow": 5,
+    "cardStatus": 1,
+    "cardStatusLabel": "Normal",
+    "currentBorrowed": 2,
+    "totalBorrowed": 15,
+    "totalFines": 5.0,
+    "registerDate": "2026-01-15",
+    "expireDate": "2029-01-15"
+  },
+  "timestamp": 1700000000000
+}
+```
+
+### 8.11 获取我的读者信息
+
+```
+GET /readers/my-profile
+```
+
+**权限：** 读者本人（任意已认证用户，仅查询自己的读者档案）
+
+**响应数据：** 字段同 8.10，另含 `avatar`、`borrowDays`：
+
+```json
+{
+  "code": 200,
+  "message": "success",
+  "data": {
+    "id": 3,
+    "userId": 5,
+    "readerNo": "RD20260001",
+    "realName": "张三",
+    "email": "zhangsan@example.com",
+    "phone": "13800138000",
+    "avatar": null,
+    "readerTypeId": 1,
+    "readerTypeName": "学生",
+    "maxBorrow": 5,
+    "borrowDays": 30,
+    "cardStatus": 1,
+    "cardStatusLabel": "Normal",
+    "currentBorrowed": 2,
+    "totalBorrowed": 15,
+    "totalFines": 5.0,
+    "registerDate": "2026-01-15",
+    "expireDate": "2029-01-15"
+  },
+  "timestamp": 1700000000000
+}
+```
+
+### 8.12 修改我的信息
+
+```
+PUT /readers/my-profile
+```
+
+**权限：** 读者本人
+
+**请求体：** 仅允许修改以下字段，未传的字段保持不变：
+
+```json
+{
+  "realName": "张三丰",
+  "email": "zhangsanfeng@example.com",
+  "phone": "13900139000"
+}
+```
+
+**响应：** 标准成功响应
 
 ---
 
@@ -1474,6 +2028,47 @@ GET /statistics/readers
 }
 ```
 
+### 9.6 最近活动
+
+```
+GET /statistics/recent-activity
+```
+
+**权限：** ROLE_ADMIN / ROLE_LIBRARIAN
+
+**说明：** 管理后台「最近活动」动态列表，数据来源为操作日志表（最多返回 10 条），无日志时返回内置演示数据。
+
+**响应数据：**
+
+```json
+{
+  "code": 200,
+  "message": "success",
+  "data": [
+    {
+      "user": "admin",
+      "action": "登录系统",
+      "time": "just now",
+      "color": "#888888"
+    },
+    {
+      "user": "Wang Xiaoming",
+      "action": "借阅《The Great Gatsby》",
+      "time": "10 min ago",
+      "color": "#4A9FD8"
+    }
+  ],
+  "timestamp": 1700000000000
+}
+```
+
+| 字段 | 说明 |
+|---|---|
+| user | 操作用户名 |
+| action | 操作内容 |
+| time | 相对时间（just now / N min ago / N hr ago / N day(s) ago） |
+| color | 前端展示用的图标颜色（按模块区分） |
+
 ---
 
 ## 10. 系统管理模块
@@ -1485,10 +2080,15 @@ GET     /system/users?page=1&size=10&keyword=admin
 POST    /system/users
 PUT     /system/users/{id}
 PUT     /system/users/{id}/status    # 启用/禁用
-DELETE  /system/users/{id}
+PUT     /system/users/{id}/reset-pwd # 重置密码
+DELETE  /system/users/{id}           # 删除（逻辑删除）
 ```
 
 **权限：** ROLE_ADMIN
+
+**启用/禁用请求体：** `{ "status": 0 }`（0=停用 / 1=启用）。不允许停用或删除当前登录账号（返回业务错误）。
+
+**删除说明：** 逻辑删除（`deleted=1`），不影响 `reader`/`borrow_record` 外键；删除后释放用户名（追加 `_del_{id}` 后缀），同名可重建。
 
 **新增用户请求体：**
 
@@ -1560,7 +2160,7 @@ DELETE  /system/menus/{id}
 
 ```
 GET     /system/config               # 获取所有参数(分页)
-GET     /system/config/{key}         # 按key查询
+GET     /system/config/{key}         # 按key查询 (未实现)
 PUT     /system/config/{id}          # 编辑参数
 GET     /system/config/public        # 获取公开参数(读者端读取)
 ```
@@ -1626,10 +2226,10 @@ GET /system/logs?page=1&size=20
 ```
 GET     /system/dicts                    # 分页查询字典
 GET     /system/dicts/{code}             # 按编码查询(含字典项)
-GET     /system/dicts/{code}/items       # 查询字典项列表
-POST    /system/dicts                    # 新增字典
-PUT     /system/dicts/{id}               # 编辑字典
-DELETE  /system/dicts/{id}               # 删除字典
+GET     /system/dicts/{code}/items       # (未实现)
+POST    /system/dicts                    # 新增字典 (未实现)
+PUT     /system/dicts/{id}               # 编辑字典 (未实现)
+DELETE  /system/dicts/{id}               # 删除字典 (未实现)
 POST    /system/dicts/items              # 新增字典项
 PUT     /system/dicts/items/{id}         # 编辑字典项
 DELETE  /system/dicts/items/{id}         # 删除字典项
@@ -1640,7 +2240,7 @@ DELETE  /system/dicts/items/{id}         # 删除字典项
 **获取字典项（前端常用）：**
 
 ```
-GET /system/dicts/{code}/items
+GET /system/dicts/{code}
 ```
 
 **响应数据：**
@@ -1659,10 +2259,10 @@ GET /system/dicts/{code}/items
 
 ```
 GET     /system/backup                  # 备份列表
-POST    /system/backup                  # 创建备份
-GET     /system/backup/{id}/download    # 下载备份文件
-POST    /system/backup/{id}/restore     # 恢复备份
-DELETE  /system/backup/{id}             # 删除备份文件
+POST    /system/backup                  # 创建备份（调用 mysqldump 导出整库）
+GET     /system/backup/{id}/download    # 下载备份文件（流式，application/sql）
+POST    /system/backup/{id}/restore     # 恢复备份（mysql 客户端导入，覆盖当前库）
+DELETE  /system/backup/{id}             # 删除备份文件及记录
 ```
 
 **权限：** ROLE_ADMIN
@@ -1677,11 +2277,14 @@ DELETE  /system/backup/{id}             # 删除备份文件
     "fileName": "library_backup_20260719_100000.sql",
     "fileSize": 5242880,
     "fileSizeDisplay": "5.00 MB",
-    "status": 1,
+    "backupType": "manual",
+    "backupStatus": 1,
     "createTime": "2026-07-19 10:00:00"
   }
 }
 ```
+
+**说明：** 备份文件保存于后端配置的 `app.backup-dir`（默认 `${user.dir}/backups`）。`backupStatus`：0=进行中 / 1=成功 / 2=失败；失败时创建备份接口返回业务错误并保留一条失败记录。**恢复是危险操作**（覆盖当前数据库全部数据），仅允许恢复成功状态的备份，恢复前应做好二次确认。
 
 ### 10.8 公告管理
 
@@ -1692,7 +2295,7 @@ POST    /system/announcements            # 新增
 PUT     /system/announcements/{id}       # 编辑
 DELETE  /system/announcements/{id}       # 删除
 PUT     /system/announcements/{id}/publish  # 发布
-PUT     /system/announcements/{id}/draft    # 撤回到草稿
+PUT     /system/announcements/{id}/draft    # 撤回到草稿 (未实现)
 ```
 
 **权限：** ROLE_LIBRARIAN, ROLE_CATALOGER, ROLE_ADMIN
@@ -1817,7 +2420,7 @@ GET /favorites/check?bookInfoId=1
 ### 13.1 获取推荐列表
 
 ```
-GET /recommendations?limit=10
+GET /recommendations
 ```
 
 **权限：** 无需认证
@@ -1830,31 +2433,41 @@ GET /recommendations?limit=10
   "data": [
     {
       "id": 1,
-      "bookId": 1,
+      "bookInfoId": 1,
+      "sort": 0,
+      "remark": "本学期推荐阅读",
       "title": "三体",
       "author": "刘慈欣",
       "coverUrl": "/uploads/covers/1.jpg",
-      "remark": "本学期推荐阅读",
-      "sort": 1,
-      "borrowCount": 128
+      "categoryName": "文学",
+      "availableCopies": 3,
+      "totalCopies": 5,
+      "rating": 4.5
     }
   ]
 }
 ```
 
-### 13.2 管理推荐（增删改）
+**说明：** 仅返回「上架」（status=1）图书，按 `sort` 升序、`id` 升序；结果走 Redis 缓存（key `recommendations:list`，TTL 5min）。
+
+### 13.2 管理推荐（查询/增删改）
 
 ```
-POST   /recommendations   { "bookInfoId": 1, "remark": "推荐语", "sort": 1 }
-PUT    /recommendations/{id}
+GET    /recommendations/admin     # 全部推荐（含下架图书）
+POST   /recommendations           { "bookInfoId": 1, "remark": "推荐语", "sort": 1 }
+PUT    /recommendations/{id}      { "remark": "...", "sort": 2 }
 DELETE /recommendations/{id}
 ```
 
 **权限：** ROLE_CATALOGER, ROLE_ADMIN
 
+**说明：** 同一图书只能推荐一次（`uk_book_info` 唯一索引，重复添加返回业务错误）。写操作会失效推荐缓存。
+
 ---
 
 ## 14. 公共接口
+
+> ⚠️ **说明：** 后端不存在 `/common` 统一基础路径，以下接口为早期规划未落地。实际实现请参考：字典项见 10.6 `GET /system/dicts/{code}/items`，分类接口见第 4 节，封面上传见 3.9 `POST /books/{id}/cover`，公开配置见下方 14.4。
 
 ### 14.1 获取数据字典项
 
@@ -1911,9 +2524,9 @@ POST /common/upload
 ### 14.4 获取系统公开配置
 
 ```
-GET /common/public-config
+GET /system/config/public
 ```
 
 **权限：** 无需认证
 
-**说明：** 返回系统名称、Logo 等公开信息。
+**说明：** 返回系统名称、Logo 等公开信息。该接口真实挂载在系统管理模块下，管理端读写见 10.4，此处仅列出读者端读取用法。

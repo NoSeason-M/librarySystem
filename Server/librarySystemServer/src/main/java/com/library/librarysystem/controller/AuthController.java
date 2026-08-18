@@ -1,6 +1,7 @@
 package com.library.librarysystem.controller;
 
 import com.library.librarysystem.common.Result;
+import com.library.librarysystem.common.annotation.OperationLog;
 import com.library.librarysystem.dto.auth.*;
 import com.library.librarysystem.security.JwtUtils;
 import com.library.librarysystem.security.UserDetailsImpl;
@@ -30,6 +31,7 @@ public class AuthController {
     /**
      * POST /api/auth/login
      */
+    @OperationLog(module = "auth", operation = "用户登录")
     @PostMapping("/login")
     public Result<LoginResponse> login(@RequestBody LoginRequest req) {
         return Result.success(authService.login(req));
@@ -38,6 +40,7 @@ public class AuthController {
     /**
      * POST /api/auth/register
      */
+    @OperationLog(module = "auth", operation = "用户注册")
     @PostMapping("/register")
     public Result<LoginResponse> register(@Valid @RequestBody RegisterRequest req) {
         return Result.success(authService.register(req));
@@ -50,6 +53,7 @@ public class AuthController {
      * and the refresh token (from the request body) in Redis so that
      * neither can be used again until they naturally expire.
      */
+    @OperationLog(module = "auth", operation = "退出登录")
     @PostMapping("/logout")
     public Result<Void> logout(@RequestBody(required = false) Map<String, String> body,
                                HttpServletRequest request) {
@@ -105,6 +109,7 @@ public class AuthController {
     /**
      * POST /api/auth/forgot-password — reset password via email
      */
+    @OperationLog(module = "auth", operation = "重置密码")
     @PostMapping("/forgot-password")
     public Result<Map<String, Object>> forgotPassword(@RequestBody Map<String, String> req) {
         String email = req.get("email");
@@ -121,6 +126,7 @@ public class AuthController {
     /**
      * PUT /api/auth/password — change password
      */
+    @OperationLog(module = "auth", operation = "修改密码")
     @PutMapping("/password")
     public Result<Void> changePassword(
             @AuthenticationPrincipal UserDetailsImpl userDetails,

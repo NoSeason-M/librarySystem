@@ -2,6 +2,7 @@ package com.library.librarysystem.controller;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.library.librarysystem.common.Result;
+import com.library.librarysystem.common.annotation.OperationLog;
 import com.library.librarysystem.common.exception.BusinessException;
 import com.library.librarysystem.entity.*;
 import com.library.librarysystem.mapper.*;
@@ -30,6 +31,7 @@ public class ReservationController {
 
     // ==================== 6.1 创建预约 ====================
 
+    @OperationLog(module = "reservation", operation = "预约图书")
     @PostMapping
     public Result<Map<String, Object>> create(@RequestBody Map<String, Object> req) {
         Long bookInfoId = ((Number) req.get("bookInfoId")).longValue();
@@ -114,6 +116,7 @@ public class ReservationController {
 
     // ==================== 6.2 取消预约 ====================
 
+    @OperationLog(module = "reservation", operation = "取消预约")
     @DeleteMapping("/{id}")
     public Result<Void> cancel(@PathVariable Long id) {
         Reservation reservation = reservationMapper.selectById(id);
@@ -184,8 +187,9 @@ public class ReservationController {
 
     // ==================== 6.4 取书确认 ====================
 
+    @OperationLog(module = "reservation", operation = "确认取书")
     @PostMapping("/{id}/pickup")
-    @PreAuthorize("hasAnyRole('ROLE_ADMIN', 'ROLE_LIBRARIAN')")
+    @PreAuthorize("hasAuthority('reservation:pickup')")
     @Transactional
     public Result<Map<String, Object>> pickup(@PathVariable Long id, @RequestBody Map<String, Object> req) {
         Long operatorId = req.get("operatorId") != null ? ((Number) req.get("operatorId")).longValue() : null;
@@ -232,7 +236,7 @@ public class ReservationController {
     // ==================== Admin: 预约管理列表 ====================
 
     @GetMapping("/admin/list")
-    @PreAuthorize("hasAnyRole('ROLE_ADMIN', 'ROLE_LIBRARIAN')")
+    @PreAuthorize("hasAuthority('reservation:list')")
     @Transactional
     public Result<List<Map<String, Object>>> adminList(@RequestParam(required = false) String status) {
         // 读取前即时清理已过期的待取书预约

@@ -1,14 +1,40 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, computed } from 'vue'
+import { ref, watch, onMounted, onUnmounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { listAdminBooks, deleteBook, createBook, updateBook, getCategoryTree, uploadCover, getBookDetail, getBookCopies } from '../api/books'
+import { listAdminBooks, deleteBook, createBook, updateBook, getCategoryTree, uploadCover, getBookDetail, getBookCopies, changeBookStatus, searchBooks } from '../api/books'
 import type { BookItem } from '../api/books'
 import { listLocations, type LocationItem } from '../api/locations'
 import http from '../api/index'
+import AppSearchBox from '../components/AppSearchBox.vue'
 
 const router = useRouter()
 
 const keyword = ref('')
+const bookSuggestions = ref<any[]>([])
+const suggestLoading = ref(false)
+let searchTimer: ReturnType<typeof setTimeout> | null = null
+
+function onSearchInput() {
+  if (searchTimer) clearTimeout(searchTimer)
+  const kw = keyword.value.trim()
+  if (!kw) { bookSuggestions.value = []; return }
+  suggestLoading.value = true
+  searchTimer = setTimeout(async () => {
+    try {
+      const r = await searchBooks({ keyword: kw, page: 1, size: 8 })
+      bookSuggestions.value = r.records || []
+    } catch { bookSuggestions.value = [] } finally { suggestLoading.value = false }
+  }, 300)
+}
+
+function selectBookSuggestion(b: any) {
+  if (searchTimer) clearTimeout(searchTimer)
+  bookSuggestions.value = []
+  keyword.value = b.title
+  onSearch()
+}
+
+watch(keyword, () => onSearchInput())
 const books = ref<BookItem[]>([])
 const total = ref(0)
 const currentPage = ref(1)
@@ -104,7 +130,10 @@ onMounted(() => {
   loadBooks(); loadCategories(); loadLocations(); loadPublishers()
   document.addEventListener('click', onDocClick, true)
 })
-onUnmounted(() => document.removeEventListener('click', onDocClick, true))
+onUnmounted(() => {
+  document.removeEventListener('click', onDocClick, true)
+  if (searchTimer) clearTimeout(searchTimer)
+})
 
 async function loadLocations() {
   try { locations.value = await listLocations() } catch { locations.value = [] }
@@ -136,8 +165,24 @@ async function loadCategories() {
 function onSearch() { currentPage.value = 1; loadBooks() }
 function goToPage(p: number) { if (p < 1 || p > totalPages.value) return; currentPage.value = p; loadBooks() }
 
-function getStatusLabel(book: BookItem) { return (book.availableCopies ?? 0) > 0 ? '可借' : '已借出' }
-function getStatusColor(book: BookItem) { return (book.availableCopies ?? 0) > 0 ? 'var(--success,#34D399)' : 'var(--warning,#FBBF24)' }
+function getStatusLabel(book: BookItem) {
+  if (book.status === 0) return '已下架'
+  return (book.availableCopies ?? 0) > 0 ? '可借' : '已借出'
+}
+function getStatusColor(book: BookItem) {
+  if (book.status === 0) return 'var(--text-muted,#8A93A6)'
+  return (book.availableCopies ?? 0) > 0 ? 'var(--success,#34D399)' : 'var(--warning,#FBBF24)'
+}
+
+async function handleToggleStatus(book: BookItem) {
+  const next = book.status === 1 ? 0 : 1
+  const action = next === 0 ? '下架' : '上架'
+  if (!confirm(`确认${action}《${book.title}》？`)) return
+  try {
+    await changeBookStatus(book.id, next)
+    loadBooks()
+  } catch (err: any) { alert(err.message || `${action}失败`) }
+}
 
 // ===== Edit =====
 function openAddModal() {
@@ -286,10 +331,19 @@ function getSelectedCategoryName() { if (!selectedCategoryId.value) return '全�
       </div>
 
       <div class="toolbar">
-        <div ref="searchBarRef" class="search-bar" @click="showAdvancedSearch = true">
-          <span class="search-icon">🔍</span>
-          <input v-model="keyword" class="search-input" placeholder="按书名、作者或ISBN搜索..." @focus="showAdvancedSearch = true" @keyup.enter="onSearch" />
-          <button class="search-btn" @click="onSearch">搜索</button>
+        <div ref="searchBarRef" class="books-search-wrap" @click="showAdvancedSearch = true">
+          <AppSearchBox
+            v-model="keyword"
+            :suggestions="bookSuggestions"
+            :loading="suggestLoading"
+            placeholder="按书名、作者或ISBN搜索..."
+            empty-text="未找到相关图书"
+            :suggest-label="(b: any) => b.title"
+            :suggest-sub="(b: any) => b.author + (b.isbn ? ' · ' + b.isbn : '')"
+            @focus="showAdvancedSearch = true"
+            @select="selectBookSuggestion"
+            @search="onSearch"
+          />
         </div>
         <div class="filter-dropdown" @click="toggleCatDropdown"><span>{{ getSelectedCategoryName() }}</span><span class="filter-arrow">▼</span>
           <div v-if="categoryDropdownOpen" class="dropdown-menu"><div class="dropdown-item" @click.stop="selectCategory(null)">全部分类</div><div v-for="cat in categories" :key="cat.id" class="dropdown-item" :class="{ 'dropdown-item--active': selectedCategoryId === cat.id }" @click.stop="selectCategory(cat.id)">{{ cat.name }}</div></div>
@@ -297,7 +351,7 @@ function getSelectedCategoryName() { if (!selectedCategoryId.value) return '全�
         <div class="filter-dropdown" @click="toggleStatusDropdown"><span>{{ selectedStatus ? statusOptions.find(o => o.value === selectedStatus)?.label : '全部状态' }}</span><span class="filter-arrow">▼</span>
           <div v-if="statusDropdownOpen" class="dropdown-menu"><div v-for="opt in statusOptions" :key="opt.value" class="dropdown-item" :class="{ 'dropdown-item--active': selectedStatus === opt.value }" @click.stop="selectStatus(opt.value)">{{ opt.label }}</div></div>
         </div>
-        <button class="btn-add" @click="openAddModal"><span class="btn-add__icon">+</span><span>新增图书</span></button>
+        <button v-perm="'book:create'" class="btn-add" @click="openAddModal"><span class="btn-add__icon">+</span><span>新增图书</span></button>
       </div>
 
       <div ref="advPanelRef" v-if="showAdvancedSearch" class="advanced-search">
@@ -314,22 +368,23 @@ function getSelectedCategoryName() { if (!selectedCategoryId.value) return '全�
       </div>
 
       <div class="table">
-        <div class="table-head"><span class="th" style="width:48px">封面</span><span class="th" style="width:220px">书名</span><span class="th" style="width:160px">作者</span><span class="th" style="width:180px">ISBN</span><span class="th" style="width:120px">分类</span><span class="th" style="width:70px">副本</span><span class="th" style="width:100px">状态</span><span class="th-spacer"></span><span class="th th--right" style="width:140px">操作</span></div>
+        <div class="table-head"><span class="th" style="width:48px">封面</span><span class="th" style="width:170px">书名</span><span class="th" style="width:150px">作者</span><span class="th" style="width:160px">ISBN</span><span class="th" style="width:125px">分类</span><span class="th" style="width:120px">状态</span><span class="th" style="width:80px">副本</span><span class="th-spacer"></span><span class="th th--right" style="width:165px">操作</span></div>
         <div v-if="loading" class="table-empty">加载中...</div>
         <div v-if="!loading && filteredBooks.length === 0" class="table-empty">未找到图书</div>
         <div v-for="book in filteredBooks" :key="book.id" class="table-row">
           <div class="td" style="width:48px"><div class="cover-thumb">📖</div></div>
-          <span class="td td--title" style="width:220px">{{ book.title }}</span>
-          <span class="td td--secondary" style="width:160px">{{ book.author }}</span>
-          <span class="td td--mono td--muted" style="width:180px">{{ book.isbn }}</span>
-          <span class="td td--secondary" style="width:120px">{{ book.categoryName || '—' }}</span>
-          <span class="td td--secondary" style="width:70px">{{ book.availableCopies }}/{{ book.totalCopies }}</span>
-          <div class="td" style="width:100px"><span class="status-badge" :style="{ background: getStatusColor(book) }">{{ getStatusLabel(book) }}</span></div>
+          <span class="td td--title" style="width:170px">{{ book.title }}</span>
+          <span class="td td--secondary" style="width:150px">{{ book.author }}</span>
+          <span class="td td--mono td--muted" style="width:160px">{{ book.isbn }}</span>
+          <span class="td td--secondary td--ellipsis" style="width:125px">{{ book.categoryName || '—' }}</span>
+          <div class="td" style="width:120px"><span class="status-badge" :style="{ background: getStatusColor(book) }">{{ getStatusLabel(book) }}</span></div>
+          <span class="td td--secondary" style="width:80px">{{ book.availableCopies }}/{{ book.totalCopies }}</span>
           <div class="td-spacer"></div>
-          <div class="td td--actions" style="width:140px">
+          <div class="td td--actions" style="width:165px">
             <button class="btn-view" @click="openDetail(book)">查看</button>
-            <button class="btn-edit" @click="editBook(book)">编辑</button>
-            <button class="btn-del" @click="handleDelete(book.id, book.title)">删除</button>
+            <button v-perm="'book:edit'" class="btn-edit" @click="editBook(book)">编辑</button>
+            <button v-perm="'book:status'" class="btn-edit" @click="handleToggleStatus(book)">{{ book.status === 1 ? '下架' : '上架' }}</button>
+            <button v-perm="'book:delete'" class="btn-del" @click="handleDelete(book.id, book.title)">删除</button>
           </div>
         </div>
       </div>
@@ -403,7 +458,7 @@ function getSelectedCategoryName() { if (!selectedCategoryId.value) return '全�
         </div>
         <div class="modal__footer">
           <button class="btn-cancel" @click="showAddModal = false">取消</button>
-          <button class="btn-primary" :disabled="saving" @click="submitAddBook"><span v-if="saving" class="spinner"></span><span v-else>创建图书</span></button>
+          <button v-perm="'book:create'" class="btn-primary" :disabled="saving" @click="submitAddBook"><span v-if="saving" class="spinner"></span><span v-else>创建图书</span></button>
         </div>
       </div>
     </div>
@@ -459,19 +514,19 @@ function getSelectedCategoryName() { if (!selectedCategoryId.value) return '全�
               <span class="copy-location">{{ c.locationName || '—' }}</span>
               <span class="copy-price" v-if="c.price">¥{{ c.price }}</span>
               <span :class="['copy-status-tag', 'copy-status-tag--' + c.status]">{{ c.statusLabel || c.status }}</span>
-              <button class="copy-remove-btn" @click="handleDeleteCopy(c.id)" v-if="c.status === 'in' || c.status === 'available'">✕</button>
+              <button v-perm="'book:edit'" class="copy-remove-btn" @click="handleDeleteCopy(c.id)" v-if="c.status === 'in' || c.status === 'available'">✕</button>
             </div>
           </div>
           <div class="add-copy-form">
             <input v-model="editNewCopy.barcode" class="copy-input" style="width:180px" placeholder="条码号 *" />
             <select v-model="editNewCopy.locationId" class="copy-select" style="width:140px"><option :value="null">馆藏地</option><option v-for="loc in locations" :key="loc.id" :value="loc.id">{{ loc.name }}</option></select>
             <input v-model.number="editNewCopy.price" class="copy-input" style="width:80px" type="number" step="0.01" placeholder="价格" />
-            <button class="btn-add-copy-sm" :disabled="addCopyLoading" @click="handleAddCopy">添加</button>
+            <button v-perm="'book:edit'" class="btn-add-copy-sm" :disabled="addCopyLoading" @click="handleAddCopy">添加</button>
           </div>
         </div>
         <div class="modal__footer">
           <button class="btn-cancel" @click="showEditModal = false">取消</button>
-          <button class="btn-primary" :disabled="editLoading" @click="submitEdit"><span v-if="editLoading" class="spinner"></span><span v-else>保存修改</span></button>
+          <button v-perm="'book:edit'" class="btn-primary" :disabled="editLoading" @click="submitEdit"><span v-if="editLoading" class="spinner"></span><span v-else>保存修改</span></button>
         </div>
       </div>
     </div>
@@ -538,13 +593,7 @@ function getSelectedCategoryName() { if (!selectedCategoryId.value) return '全�
 .sub-nav__sep { color: var(--text-muted,#8A93A6); font-size: 12px; }
 
 .toolbar { display: flex; gap: 12px; align-items: center; position: relative; }
-.search-bar { display: flex; align-items: center; gap: 8px; width: 480px; padding: 4px 6px 4px 20px; border-radius: 999px; background: var(--bg-secondary, #F3F5FA); border: 1.5px solid var(--border, #E0E4EE); transition: border-color 0.2s; }
-.search-bar .search-icon { font-size: 16px; color: var(--text-muted, #8A93A6); flex-shrink: 0; }
-.search-bar .search-input { flex: 1; height: 36px; background: transparent; border: none; outline: none; font-family: var(--font-sans, Inter); font-size: 14px; color: var(--text-primary, #1A1F36); }
-.search-bar .search-input::placeholder { color: var(--text-muted, #8A93A6); }
-.search-bar:focus-within { border-color: var(--accent, #6366F1); }
-.search-bar .search-btn { padding: 10px 20px; border-radius: 999px; background: var(--accent, #6366F1); color: var(--text-inverse, #FFF); font-family: var(--font-sans, Inter); font-size: 13px; font-weight: 600; border: none; cursor: pointer; white-space: nowrap; flex-shrink: 0; transition: opacity 0.15s; }
-.search-bar .search-btn:hover { opacity: 0.9; }
+.books-search-wrap { width: 480px; max-width: 100%; }
 .filter-dropdown { position: relative; display: flex; align-items: center; justify-content: space-between; width: 160px; padding: 10px 14px; border-radius: 10px; background: var(--bg-primary, #FFF); border: 1.5px solid var(--border, #E0E4EE); font-family: var(--font-sans, Inter); font-size: 13px; color: var(--text-secondary, #5A6478); cursor: pointer; user-select: none; }
 .filter-arrow { font-size: 10px; color: var(--text-muted, #8A93A6); }
 .dropdown-menu { position: absolute; top: calc(100% + 4px); left: 0; width: 220px; max-height: 300px; overflow-y: auto; background: var(--bg-primary, #FFF); border-radius: 12px; border: 1px solid var(--border, #E0E4EE); box-shadow: 0 4px 16px rgba(0,0,0,0.08); z-index: 100; padding: 4px; }
@@ -552,11 +601,12 @@ function getSelectedCategoryName() { if (!selectedCategoryId.value) return '全�
 .dropdown-item:hover { background: var(--bg-secondary, #F3F5FA); }
 .dropdown-item--active { background: var(--accent-light, #E0E7FF); color: var(--accent, #6366F1); font-weight: 500; }
 
-.table { background: linear-gradient(180deg, var(--card-bg-top, #E2E5EC) 0%, var(--card-bg-bottom, #EDEFF5) 100%); border-radius: var(--card-radius, 16px); border: 1px solid var(--card-border, #F7FAFF); box-shadow: none; display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
+.table { background: linear-gradient(180deg, var(--card-bg-top, #E2E5EC) 0%, var(--card-bg-bottom, #EDEFF5) 100%); border-radius: var(--card-radius, 16px); border: 1px solid var(--card-border, #F7FAFF); box-shadow: none; display: flex; flex-direction: column; gap: 2px; overflow-x: auto; overflow-y: hidden; }
+.table-head, .table-row { min-width: 100%; }
 .table-head { display: flex; align-items: center; padding: 14px 20px; background: var(--bg-secondary, #F3F5FA); }
 .th { font-family: var(--font-sans, Inter); font-size: 12px; font-weight: 600; color: var(--text-muted, #8A93A6); flex-shrink: 0; }
 .th--right { text-align: right; }
-.th-spacer { flex: 1; }
+.th-spacer { flex: 1 1 0%; }
 .table-row { display: flex; align-items: center; padding: 12px 20px; min-height: 72px; border-top: 0.5px solid var(--border, #E0E4EE); }
 .table-empty { padding: 40px 20px; text-align: center; font-family: var(--font-sans, Inter); font-size: 13px; color: var(--text-muted, #8A93A6); }
 .td { flex-shrink: 0; display: flex; align-items: center; font-family: var(--font-sans, Inter); font-size: 12px; }
@@ -564,10 +614,11 @@ function getSelectedCategoryName() { if (!selectedCategoryId.value) return '全�
 .td--secondary { color: var(--text-secondary, #5A6478); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .td--mono { font-family: var(--font-mono, 'Geist Mono', monospace); }
 .td--muted { color: var(--text-muted, #8A93A6); }
-.td-spacer { flex: 1; }
-.td--actions { display: flex; gap: 6px; justify-content: flex-end; }
+.td--ellipsis { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.td-spacer { flex: 1 1 0%; }
+.td--actions { display: flex; gap: 4px; justify-content: flex-end; flex-shrink: 0; }
 .status-badge { padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 500; color: var(--text-inverse, #FFF); white-space: nowrap; }
-.btn-view, .btn-edit, .btn-del { padding: 5px 10px; border-radius: var(--button-radius,999px); border: none; cursor: pointer; font-family: var(--font-sans, Inter); font-size: 10px; font-weight: 500; transition: opacity 0.15s; }
+.btn-view, .btn-edit, .btn-del { padding: 5px 8px; border-radius: var(--button-radius,999px); border: none; cursor: pointer; font-family: var(--font-sans, Inter); font-size: 10px; font-weight: 500; transition: opacity 0.15s; white-space: nowrap; flex-shrink: 0; }
 .btn-view:hover, .btn-edit:hover, .btn-del:hover { opacity: 0.8; }
 .btn-view { background: rgba(99,102,241,0.06); color: var(--accent, #6366F1); }
 .btn-edit { background: var(--accent-light, #E0E7FF); color: var(--accent, #6366F1); }

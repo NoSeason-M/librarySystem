@@ -1,9 +1,36 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
+import { ref, watch, onMounted, onUnmounted, computed } from 'vue'
 import { listAdminFines, getFinesSummary, payFine, waiveFine, batchPayFines, batchWaiveFines, type FineItem } from '../api/fines'
+import { listReaders } from '../api/readers'
+import AppSearchBox from '../components/AppSearchBox.vue'
 
 const loading = ref(true)
 const keyword = ref('')
+const readerSuggestions = ref<any[]>([])
+const suggestLoading = ref(false)
+let searchTimer: ReturnType<typeof setTimeout> | null = null
+
+function onSearchInput() {
+  if (searchTimer) clearTimeout(searchTimer)
+  const kw = keyword.value.trim()
+  if (!kw) { readerSuggestions.value = []; return }
+  suggestLoading.value = true
+  searchTimer = setTimeout(async () => {
+    try {
+      const r = await listReaders(kw, undefined, undefined, 1, 8)
+      readerSuggestions.value = r.records || []
+    } catch { readerSuggestions.value = [] } finally { suggestLoading.value = false }
+  }, 300)
+}
+
+function selectReaderSuggestion(r: any) {
+  if (searchTimer) clearTimeout(searchTimer)
+  readerSuggestions.value = []
+  keyword.value = r.realName
+  onSearch()
+}
+
+watch(keyword, () => onSearchInput())
 const selectedFineType = ref('')
 const selectedPaid = ref<number | undefined>(undefined)
 
@@ -34,6 +61,8 @@ const paidDropdownOpen = ref(false)
 onMounted(async () => {
   await Promise.all([loadFines(), loadSummary()])
 })
+
+onUnmounted(() => { if (searchTimer) clearTimeout(searchTimer) })
 
 async function loadFines() {
   loading.value = true
@@ -181,10 +210,18 @@ function fineAmountColor(f: FineItem): string {
 
       <!-- Toolbar -->
       <div class="toolbar">
-        <div class="search-bar">
-          <span class="search-icon">🔍</span>
-          <input v-model="keyword" class="search-input" placeholder="搜索读者证号或姓名..." @keyup.enter="onSearch" />
-          <button class="search-btn" @click="onSearch">搜索</button>
+        <div class="fines-search-wrap">
+          <AppSearchBox
+            v-model="keyword"
+            :suggestions="readerSuggestions"
+            :loading="suggestLoading"
+            placeholder="搜索读者证号或姓名..."
+            empty-text="未找到相关读者"
+            :suggest-label="(r: any) => r.realName"
+            :suggest-sub="(r: any) => r.readerNo + (r.phone ? ' · ' + r.phone : '')"
+            @select="selectReaderSuggestion"
+            @search="onSearch"
+          />
         </div>
 
         <div class="filter-dropdown" @click="fineTypeDropdownOpen = !fineTypeDropdownOpen; paidDropdownOpen = false">
@@ -211,8 +248,8 @@ function fineAmountColor(f: FineItem): string {
       <!-- Batch Actions -->
       <div class="batch-bar">
         <span class="batch-label">批量操作：</span>
-        <button class="batch-btn batch-btn--primary" @click="handleBatchPay" :disabled="selectedIds.size === 0">批量缴纳</button>
-        <button class="batch-btn batch-btn--secondary" @click="handleBatchWaive" :disabled="selectedIds.size === 0">批量豁免</button>
+        <button v-perm="'fine:pay'" class="batch-btn batch-btn--primary" @click="handleBatchPay" :disabled="selectedIds.size === 0">批量缴纳</button>
+        <button v-perm="'fine:waive'" class="batch-btn batch-btn--secondary" @click="handleBatchWaive" :disabled="selectedIds.size === 0">批量豁免</button>
       </div>
 
       <!-- Table -->
@@ -255,8 +292,8 @@ function fineAmountColor(f: FineItem): string {
               <span class="fine-status fine-status--waived">已豁免</span>
             </template>
             <template v-else>
-              <button class="btn-pay" @click="handlePay(f.id)">缴纳</button>
-              <button class="btn-waive" @click="handleWaive(f.id)">豁免</button>
+              <button v-perm="'fine:pay'" class="btn-pay" @click="handlePay(f.id)">缴纳</button>
+              <button v-perm="'fine:waive'" class="btn-waive" @click="handleWaive(f.id)">豁免</button>
             </template>
           </div>
         </div>
@@ -296,11 +333,7 @@ function fineAmountColor(f: FineItem): string {
 .stat-unit { font-family: var(--font-sans,Inter); font-size: 14px; font-weight: 400; margin-left: 2px; }
 
 .toolbar { display: flex; gap: 12px; align-items: center; position: relative; }
-.search-bar { display: flex; align-items: center; gap: 8px; width: 320px; padding: 4px 6px 4px 20px; border-radius: 999px; background: var(--bg-primary,#FFF); border: 1.5px solid var(--border,#E0E4EE); }
-.search-icon { font-size: 14px; color: var(--text-muted,#8A93A6); }
-.search-input { flex: 1; height: 36px; background: transparent; border: none; outline: none; font-family: var(--font-sans,Inter); font-size: 13px; color: var(--text-primary,#1A1F36); }
-.search-input::placeholder { color: var(--text-muted,#8A93A6); }
-.search-btn { padding: 10px 20px; border-radius: 999px; background: var(--accent,#6366F1); color: var(--text-inverse,#FFF); font-family: var(--font-sans,Inter); font-size: 13px; font-weight: 600; border: none; cursor: pointer; white-space: nowrap; }
+.fines-search-wrap { width: 340px; max-width: 100%; }
 .filter-dropdown { position: relative; display: flex; align-items: center; gap: 24px; padding: 10px 14px; border-radius: 10px; background: var(--bg-primary,#FFF); border: 1.5px solid var(--border,#E0E4EE); font-family: var(--font-sans,Inter); font-size: 13px; font-weight: 500; color: var(--text-secondary,#5A6478); cursor: pointer; user-select: none; }
 .filter-arrow { font-size: 10px; color: var(--text-muted,#8A93A6); }
 .dropdown-menu { position: absolute; top: calc(100% + 4px); left: 0; width: 160px; background: var(--bg-primary,#FFF); border-radius: 12px; border: 1px solid var(--border,#E0E4EE); box-shadow: 0 4px 16px rgba(0,0,0,0.08); z-index: 100; padding: 4px; }

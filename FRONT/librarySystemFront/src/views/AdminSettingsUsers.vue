@@ -1,11 +1,38 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
+import { ref, watch, onMounted, onUnmounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { listUsers, createUser, updateUser, resetPassword, listRoles } from '../api/system'
+import { listUsers, createUser, updateUser, resetPassword, listRoles, updateUserStatus, deleteUser } from '../api/system'
+import AppSearchBox from '../components/AppSearchBox.vue'
 
 const router = useRouter()
 
 const keyword = ref('')
+const userSuggestions = ref<any[]>([])
+const suggestLoading = ref(false)
+let searchTimer: ReturnType<typeof setTimeout> | null = null
+
+function onSearchInput() {
+  if (searchTimer) clearTimeout(searchTimer)
+  const kw = keyword.value.trim()
+  if (!kw) { userSuggestions.value = []; return }
+  suggestLoading.value = true
+  searchTimer = setTimeout(async () => {
+    try {
+      const r = await listUsers(kw, 1, 8)
+      userSuggestions.value = r.records || []
+    } catch { userSuggestions.value = [] } finally { suggestLoading.value = false }
+  }, 300)
+}
+
+function selectUserSuggestion(u: any) {
+  if (searchTimer) clearTimeout(searchTimer)
+  userSuggestions.value = []
+  keyword.value = u.realName || u.username
+  currentPage.value = 1
+  loadUsers()
+}
+
+watch(keyword, () => onSearchInput())
 const users = ref<any[]>([])
 const roles = ref<any[]>([])
 const total = ref(0)
@@ -73,6 +100,18 @@ async function handleResetPwd(id: number) {
   try { await resetPassword(id); alert('密码已重置为 123456') } catch { alert('重置失败') }
 }
 
+async function handleToggleStatus(u: any) {
+  const next = u.status === 1 ? 0 : 1
+  const action = next === 0 ? '停用' : '启用'
+  if (!confirm(`确认${action}用户「${u.realName || u.username}」？`)) return
+  try { await updateUserStatus(u.id, next); loadUsers() } catch (err: any) { alert(err.message || `${action}失败`) }
+}
+
+async function handleDeleteUser(u: any) {
+  if (!confirm(`确认删除用户「${u.realName || u.username}」？该操作不可恢复。`)) return
+  try { await deleteUser(u.id); loadUsers() } catch (err: any) { alert(err.message || '删除失败') }
+}
+
 function toggleRole(rid: number) {
   const idx = form.value.roleIds.indexOf(rid)
   if (idx >= 0) form.value.roleIds.splice(idx, 1)
@@ -82,6 +121,8 @@ function toggleRole(rid: number) {
 function goBack() { router.push('/admin/settings') }
 
 onMounted(() => { loadUsers(); loadRoles() })
+
+onUnmounted(() => { if (searchTimer) clearTimeout(searchTimer) })
 </script>
 
 <template>
@@ -90,15 +131,27 @@ onMounted(() => { loadUsers(); loadRoles() })
     <main class="main">
       <header class="header">
         <div class="header-left"><button class="btn-back" @click="goBack">←</button></div>
-        <button class="btn-primary" @click="openCreate">+ 创建用户</button>
+        <button v-perm="'system:user:create'" class="btn-primary" @click="openCreate">+ 创建用户</button>
       </header>
 
       <div class="toolbar">
-        <div class="search-box"><span class="search-icon">🔍</span><input v-model="keyword" class="search-input" placeholder="搜索用户名或姓名..." @keyup.enter="currentPage=1;loadUsers()" /></div>
+        <div class="users-search-wrap">
+          <AppSearchBox
+            v-model="keyword"
+            :suggestions="userSuggestions"
+            :loading="suggestLoading"
+            placeholder="搜索用户名或姓名..."
+            empty-text="未找到相关用户"
+            :suggest-label="(u: any) => u.realName || u.username"
+            :suggest-sub="(u: any) => u.username + (u.roleNames?.length ? ' · ' + u.roleNames.join('/') : '')"
+            @select="selectUserSuggestion"
+            @search="currentPage = 1; loadUsers()"
+          />
+        </div>
       </div>
 
       <div class="table">
-        <div class="table-head"><span class="th" style="width:60px">ID</span><span class="th" style="width:120px">用户名</span><span class="th" style="width:120px">姓名</span><span class="th" style="width:180px">邮箱</span><span class="th" style="width:120px">电话</span><span class="th" style="width:200px">角色</span><span class="th" style="width:80px">状态</span><span class="th-spacer"></span><span class="th th--right" style="width:160px">操作</span></div>
+        <div class="table-head"><span class="th" style="width:60px">ID</span><span class="th" style="width:120px">用户名</span><span class="th" style="width:120px">姓名</span><span class="th" style="width:180px">邮箱</span><span class="th" style="width:120px">电话</span><span class="th" style="width:200px">角色</span><span class="th" style="width:80px">状态</span><span class="th-spacer"></span><span class="th th--right" style="width:250px">操作</span></div>
         <div v-if="loading" class="table-empty">加载中...</div>
         <div v-if="!loading && users.length === 0" class="table-empty">暂无用户</div>
         <div v-for="u in users" :key="u.id" class="table-row">
@@ -110,9 +163,11 @@ onMounted(() => { loadUsers(); loadRoles() })
           <span class="td td--secondary" style="width:200px">{{ (u.roleNames || []).join(', ') || '—' }}</span>
           <div class="td" style="width:80px"><span class="status-badge" :style="{ background: u.status === 1 ? 'var(--success,#34D399)' : 'var(--danger,#F87171)' }">{{ u.status === 1 ? '启用' : '禁用' }}</span></div>
           <div class="td-spacer"></div>
-          <div class="td td--actions" style="width:160px">
-            <button class="btn-sm btn-sm--edit" @click="openEdit(u)">编辑</button>
-            <button class="btn-sm btn-sm--card" @click="handleResetPwd(u.id)">重置密码</button>
+          <div class="td td--actions" style="width:250px">
+            <button v-perm="'system:user:edit'" class="btn-sm btn-sm--edit" @click="openEdit(u)">编辑</button>
+            <button v-perm="'system:user:reset-pwd'" class="btn-sm btn-sm--card" @click="handleResetPwd(u.id)">重置密码</button>
+            <button v-perm="'system:user:edit'" class="btn-sm btn-sm--card" @click="handleToggleStatus(u)">{{ u.status === 1 ? '停用' : '启用' }}</button>
+            <button v-perm="'system:user:delete'" class="btn-sm btn-sm--danger" @click="handleDeleteUser(u)">删除</button>
           </div>
         </div>
       </div>
@@ -144,7 +199,7 @@ onMounted(() => { loadUsers(); loadRoles() })
           <div v-if="modalMode === 'create'" class="field"><label class="field-label">初始密码</label><div class="input-box"><input v-model="form.password" type="text" placeholder="默认: 123456" /></div></div>
           <div class="field"><label class="field-label">角色</label><div class="role-checkboxes"><label v-for="r in roles" :key="r.id" class="role-checkbox"><input type="checkbox" :checked="form.roleIds.includes(r.id)" @change="toggleRole(r.id)" /><span>{{ r.name }}</span></label></div></div>
         </div>
-        <div class="modal__footer"><button class="btn-cancel" @click="showModal = false">取消</button><button class="btn-primary" :disabled="saving" @click="submitForm"><span v-if="saving" class="spinner"></span><span v-else>{{ modalMode === 'create' ? '创建' : '保存' }}</span></button></div>
+        <div class="modal__footer"><button class="btn-cancel" @click="showModal = false">取消</button><button v-perm="['system:user:create','system:user:edit']" class="btn-primary" :disabled="saving" @click="submitForm"><span v-if="saving" class="spinner"></span><span v-else>{{ modalMode === 'create' ? '创建' : '保存' }}</span></button></div>
       </div>
     </div>
   </div>
@@ -166,10 +221,7 @@ onMounted(() => { loadUsers(); loadRoles() })
 .btn-cancel { padding: 10px 24px; border-radius: var(--button-radius,999px); background: var(--bg-primary,#FFF); color: var(--text-secondary,#5A6478); font-family: var(--font-sans,Inter); font-size: 14px; font-weight: 500; border: 1.5px solid var(--border,#E0E4EE); cursor: pointer; }
 
 .toolbar { display: flex; gap: 12px; align-items: center; }
-.search-box { display: flex; align-items: center; gap: 8px; width: 360px; padding: 10px 16px; border-radius: var(--input-radius,12px); background: var(--bg-primary,#FFF); border: 1.5px solid var(--border,#E0E4EE); }
-.search-icon { font-size: 14px; color: var(--text-muted,#8A93A6); }
-.search-input { flex: 1; background: transparent; border: none; outline: none; font-family: var(--font-sans,Inter); font-size: 13px; color: var(--text-primary,#1A1F36); }
-.search-input::placeholder { color: var(--text-muted,#8A93A6); }
+.users-search-wrap { width: 360px; max-width: 100%; }
 
 .table { background: linear-gradient(180deg, var(--card-bg-top, #E2E5EC) 0%, var(--card-bg-bottom, #EDEFF5) 100%); border-radius: var(--card-radius,16px); border: 1px solid var(--card-border, #F7FAFF); box-shadow: none; display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
 .table-head { display: flex; align-items: center; padding: 14px 20px; background: var(--bg-secondary,#F3F5FA); }
@@ -191,6 +243,7 @@ onMounted(() => { loadUsers(); loadRoles() })
 .btn-sm:hover { opacity: 0.8; }
 .btn-sm--edit { background: var(--accent-light,#E0E7FF); color: var(--accent,#6366F1); }
 .btn-sm--card { background: rgba(99,102,241,0.08); color: var(--accent,#6366F1); }
+.btn-sm--danger { background: rgba(248,113,113,0.1); color: var(--danger,#F87171); }
 
 .pagination { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; }
 .page-info { font-family: var(--font-sans,Inter); font-size: 12px; color: var(--text-muted,#8A93A6); }

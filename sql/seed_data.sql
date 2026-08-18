@@ -67,7 +67,7 @@ INSERT INTO sys_menu (id, name, type, path, component, icon, sort, parent_id, vi
     (4,   '读者管理',     0, '/admin/readers',     '/admin/reader/index',      'UserFilled',       4, 0, 1),
     (5,   '统计分析',     0, '/admin/statistics',  'Layout',                   'DataAnalysis',     5, 0, 1),
     (6,   '系统管理',     0, '/admin/system',      'Layout',                   'Setting',          6, 0, 1),
-    (7,   '公告管理',     0, '/admin/announcement','/admin/announcement/index','Warning',          7, 0, 1);
+    (8,   '推荐管理',     0, '/admin/recommendations', '/admin/recommendations/index', 'Star',   8, 0, 1);
 
 -- 二级菜单 (菜单)
 -- 流通管理子菜单
@@ -75,7 +75,7 @@ INSERT INTO sys_menu (id, name, type, path, component, parent_id, sort) VALUES
     (10,  '借书',          1, '/admin/borrow/borrow',    '/admin/borrow/Borrow',   2, 1),
     (11,  '还书',          1, '/admin/borrow/return',    '/admin/borrow/Return',   2, 2),
     (12,  '预约管理',      1, '/admin/borrow/reserve',  '/admin/borrow/Reservation', 2, 3),
-    (13,  '罚款管理',      1, '/admin/fines',           '/admin/fines/index',     2, 4);
+    (13,  '罚款管理',      0, '/admin/fines',           '/admin/fines/index',     0, 7);
 
 -- 图书管理子菜单
 INSERT INTO sys_menu (id, name, type, path, component, parent_id, sort) VALUES
@@ -101,7 +101,8 @@ INSERT INTO sys_menu (id, name, type, path, component, parent_id, sort) VALUES
     (43,  '系统参数',      1, '/admin/system/config',   '/admin/system/Config',     6, 4),
     (44,  '操作日志',      1, '/admin/system/logs',     '/admin/system/Log',        6, 5),
     (45,  '数据字典',      1, '/admin/system/dict',     '/admin/system/Dict',       6, 6),
-    (46,  '备份恢复',      1, '/admin/system/backup',   '/admin/system/Backup',     6, 7);
+    (46,  '备份恢复',      1, '/admin/system/backup',   '/admin/system/Backup',     6, 7),
+    (7,   '公告管理',      1, '/admin/settings/announcements', '/admin/settings/Announcement', 6, 8);
 
 -- 按钮权限 (三级)
 INSERT INTO sys_menu (name, type, permission, parent_id, sort) VALUES
@@ -172,6 +173,22 @@ INSERT INTO sys_menu (name, type, permission, parent_id, sort) VALUES
 -- (ROLE_ADMIN 的 ID 为 1)
 INSERT INTO sys_role_menu (role_id, menu_id)
 SELECT 1, id FROM sys_menu;
+
+-- 7.4.1 图书管理员权限 (ROLE_LIBRARIAN, ID 2): 流通管理(借还/预约/罚款) + 读者管理 + 统计分析
+INSERT INTO sys_role_menu (role_id, menu_id) VALUES
+    (2, 1), (2, 2), (2, 4), (2, 5), (2, 10), (2, 11), (2, 12), (2, 13), (2, 30), (2, 31), (2, 32),
+    (2, 47), (2, 48), (2, 49), (2, 50), (2, 51), (2, 52), (2, 53),
+    (2, 76), (2, 77), (2, 78), (2, 79), (2, 81);
+-- 说明: 不给馆员「豁免罚款(54)」和「冻结解冻(80)」按钮，保留给管理员
+
+-- 7.4.2 采编员权限 (ROLE_CATALOGER, ID 3): 图书管理(图书/分类/出版社/馆藏地点/盘点) + 统计分析
+INSERT INTO sys_role_menu (role_id, menu_id) VALUES
+    (3, 1), (3, 8), (3, 3), (3, 5), (3, 20), (3, 21), (3, 22), (3, 23), (3, 24), (3, 25), (3, 26), (3, 30), (3, 31), (3, 32),
+    (3, 55), (3, 56), (3, 57), (3, 58), (3, 59), (3, 60), (3, 61),
+    (3, 62), (3, 63), (3, 64), (3, 65), (3, 66), (3, 67), (3, 68), (3, 69),
+    (3, 70), (3, 71), (3, 72), (3, 73), (3, 74), (3, 75);
+
+-- 7.4.3 ROLE_READER 读者不分配管理端菜单权限 (读者使用读者门户，不走管理端菜单树)
 
 -- 7.5 默认管理员用户 (密码: admin123, BCrypt 加密)
 INSERT INTO sys_user (id, username, password, real_name, email, status) VALUES

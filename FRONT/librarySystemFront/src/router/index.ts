@@ -30,6 +30,7 @@ const router = createRouter({
       children: [
         { path: '', name: 'AdminDashboard', component: () => import('../views/AdminDashboard.vue') },
         { path: 'books', name: 'AdminBooks', component: () => import('../views/AdminBooks.vue') },
+        { path: 'recommendations', name: 'AdminRecommendations', component: () => import('../views/AdminRecommendations.vue') },
         { path: 'borrow-return', name: 'AdminBorrowReturn', component: () => import('../views/AdminBorrowReturn.vue') },
         { path: 'fines', name: 'AdminFines', component: () => import('../views/AdminFines.vue') },
         { path: 'readers', name: 'AdminReaders', component: () => import('../views/AdminReaders.vue') },
@@ -51,10 +52,24 @@ const router = createRouter({
   ],
 })
 
-router.beforeEach((to, _from, next) => {
+router.beforeEach(async (to) => {
   const token = localStorage.getItem('accessToken')
-  if (to.meta.requiresAuth && !token) next('/login')
-  else next()
+  if (to.meta.requiresAuth && !token) return '/login'
+
+  // 旧会话自愈：登录早于"权限码/菜单授权"功能的会话，localStorage 里缺 permissions/menus 键，
+  // 会导致 v-perm 按钮全部消失、侧边栏模块隐藏异常。导航前用 /auth/me 一起回填。
+  if (token && (localStorage.getItem('permissions') === null || localStorage.getItem('menus') === null)) {
+    try {
+      const { meApi } = await import('../api/auth')
+      const data = await meApi()
+      if (data?.roles) localStorage.setItem('roles', JSON.stringify(data.roles))
+      if (data?.permissions) localStorage.setItem('permissions', JSON.stringify(data.permissions))
+      if (data?.menus) localStorage.setItem('menus', JSON.stringify(data.menus))
+    } catch {
+      // 401 由 axios 拦截器处理（自动刷新/跳登录）；其他失败保持缺省，hasPerm/hasMenu 放行兜底。
+    }
+  }
+  return true
 })
 
 export default router

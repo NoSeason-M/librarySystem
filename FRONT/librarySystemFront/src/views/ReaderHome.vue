@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { ref, onMounted, nextTick } from 'vue'
+import { ref, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { getHotBooks, getNewArrivals, getCategoryTree } from '../api/books'
+import { getHotBooks, getNewArrivals, getCategoryTree, searchBooks } from '../api/books'
+import { listRecommendations } from '../api/recommendations'
 import type { BookItem } from '../api/books'
 import NotifBell from '../components/NotifBell.vue'
 import AppLogo from '../components/AppLogo.vue'
 import UserMenu from '../components/UserMenu.vue'
+import AppSearchBox from '../components/AppSearchBox.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -16,6 +18,9 @@ const userInitials = ref(realName.value.charAt(0).toUpperCase())
 
 // Search
 const keyword = ref('')
+const bookSuggestions = ref<any[]>([])
+const suggestLoading = ref(false)
+let searchTimer: ReturnType<typeof setTimeout> | null = null
 const activeFilter = ref('all')
 const filters = [
   { key: 'all', label: '全部' },
@@ -62,17 +67,20 @@ const defaultEmojis = ['📕', '💭', '📊', '⚖️', '⚔️', '💰', '📚
 // Books
 const hotBooks = ref<BookItem[]>([])
 const newBooks = ref<BookItem[]>([])
+const recommendBooks = ref<any[]>([])
 const loading = ref(true)
 
 onMounted(async () => {
   try {
-    const [hot, newArrivals, catTree] = await Promise.all([
+    const [hot, newArrivals, catTree, recommended] = await Promise.all([
       getHotBooks(4).catch(() => []),
       getNewArrivals(30, 4).catch(() => []),
       getCategoryTree().catch(() => []),
+      listRecommendations().catch(() => []),
     ])
     hotBooks.value = hot.length > 0 ? hot : getDemoBooks()
     newBooks.value = newArrivals
+    recommendBooks.value = recommended
     categories.value = buildCategoryList(catTree)
   } catch {
     hotBooks.value = getDemoBooks()
@@ -129,6 +137,28 @@ function getDemoCategories(): CategoryItem[] {
 function doSearch() {
   router.push({ path: '/books', query: { keyword: keyword.value } })
 }
+
+function onSearchInput() {
+  if (searchTimer) clearTimeout(searchTimer)
+  const kw = keyword.value.trim()
+  if (!kw) { bookSuggestions.value = []; return }
+  suggestLoading.value = true
+  searchTimer = setTimeout(async () => {
+    try {
+      const r = await searchBooks({ keyword: kw, page: 1, size: 6 })
+      bookSuggestions.value = r.records || []
+    } catch { bookSuggestions.value = [] } finally { suggestLoading.value = false }
+  }, 300)
+}
+
+function selectBookSuggestion(b: any) {
+  if (searchTimer) clearTimeout(searchTimer)
+  goToDetail(b.id)
+}
+
+watch(keyword, () => onSearchInput())
+
+onUnmounted(() => { if (searchTimer) clearTimeout(searchTimer) })
 
 function goToCategory(catId: number) {
   router.push({ path: '/books', query: { categoryId: catId } })
@@ -190,18 +220,20 @@ function goToSearchByFilter(filter: string) {
       <h1 class="hero__title">想找什么书？</h1>
       <p class="hero__sub">从海量馆藏中搜索你心仪的图书</p>
 
-      <!-- Search Bar (pill) -->
-      <div class="search-bar">
-        <span class="search-icon">🔍</span>
-        <div class="search-input-area">
-          <input
-            v-model="keyword"
-            class="search-input"
-            placeholder="按书名、作者或ISBN搜索..."
-            @keyup.enter="doSearch"
-          />
-        </div>
-        <button class="search-btn" @click="doSearch">搜索</button>
+      <!-- Search Bar (pill, typeahead) -->
+      <div class="hero-search">
+        <AppSearchBox
+          v-model="keyword"
+          variant="white"
+          :suggestions="bookSuggestions"
+          :loading="suggestLoading"
+          placeholder="按书名、作者或ISBN搜索..."
+          empty-text="未找到相关图书"
+          :suggest-label="(b: any) => b.title"
+          :suggest-sub="(b: any) => b.author + (b.isbn ? ' · ' + b.isbn : '')"
+          @select="selectBookSuggestion"
+          @search="doSearch"
+        />
       </div>
 
       <!-- Quick Filters -->
@@ -232,6 +264,32 @@ function goToSearchByFilter(filter: string) {
         >
           <span class="category-emoji">{{ cat.emoji }}</span>
           <span class="category-label">{{ cat.name.length > 8 ? cat.name.slice(0, 7) + '…' : cat.name }}</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Recommended Books Section -->
+    <section v-if="recommendBooks.length > 0" class="hot-section">
+      <div class="section-header">
+        <h2 class="section-title">⭐ 馆方推荐</h2>
+      </div>
+
+      <div class="book-grid">
+        <div v-for="rec in recommendBooks" :key="rec.id" class="book-card" @click="goToDetail(rec.bookInfoId)">
+          <div class="book-cover">
+            <span class="book-cover-icon">📖</span>
+          </div>
+          <div class="book-info">
+            <h3 class="book-title" :title="rec.title">{{ rec.title }}</h3>
+            <p class="book-author" :title="rec.author">{{ rec.author }}</p>
+            <div class="book-meta">
+              <span class="book-tag book-tag--warning">评分 {{ rec.rating ?? '–' }}</span>
+              <span :class="['book-tag', rec.availableCopies > 0 ? 'book-tag--success' : 'book-tag--danger']">
+                可借 {{ rec.availableCopies }}/{{ rec.totalCopies }}
+              </span>
+            </div>
+            <p v-if="rec.remark" class="book-remark" :title="rec.remark">{{ rec.remark }}</p>
+          </div>
         </div>
       </div>
     </section>
@@ -366,67 +424,8 @@ function goToSearchByFilter(filter: string) {
   margin: 0;
 }
 
-/* Search Bar (pill) */
-.search-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 600px;
-  height: 48px;
-  padding: 4px 6px 4px 20px;
-  border-radius: 999px;
-  background: var(--bg-primary, #FFFFFF);
-  border: 1.5px solid var(--border, #E0E4EE);
-  transition: border-color 0.15s;
-}
-
-.search-bar:focus-within {
-  border-color: var(--accent, #6366F1);
-}
-
-.search-icon {
-  font-size: 16px;
-  line-height: 1;
-  flex-shrink: 0;
-}
-
-.search-input-area {
-  flex: 1;
-  height: 100%;
-  display: flex;
-  align-items: center;
-}
-
-.search-input {
-  width: 100%;
-  background: transparent;
-  border: none;
-  outline: none;
-  font-family: var(--font-sans, 'Inter', sans-serif);
-  font-size: 14px;
-  color: var(--text-primary, #1A1F36);
-}
-
-.search-input::placeholder {
-  color: var(--text-muted, #8A93A6);
-}
-
-.search-btn {
-  padding: 10px 20px;
-  border-radius: 999px;
-  background: var(--accent, #6366F1);
-  color: var(--text-inverse, #FFFFFF);
-  font-family: var(--font-sans, 'Inter', sans-serif);
-  font-size: 13px;
-  font-weight: 600;
-  border: none;
-  cursor: pointer;
-  white-space: nowrap;
-  flex-shrink: 0;
-  transition: opacity 0.15s;
-}
-
-.search-btn:hover { opacity: 0.9; }
+/* Search Bar (pill, typeahead) */
+.hero-search { width: 600px; max-width: 100%; }
 
 /* Quick Filters */
 .quick-filters {
@@ -631,4 +630,14 @@ function goToSearchByFilter(filter: string) {
 
 .book-tag--warning { background: var(--warning, #FBBF24); }
 .book-tag--success { background: var(--success, #34D399); }
-.book-tag--danger { background: var(--danger, #F87171); }</style>
+.book-tag--danger { background: var(--danger, #F87171); }
+
+.book-remark {
+  margin: 4px 0 0;
+  font-family: var(--font-sans, 'Inter', sans-serif);
+  font-size: 11px;
+  color: var(--text-muted, #8A93A6);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}</style>

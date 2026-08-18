@@ -6,12 +6,21 @@ import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.library.librarysystem.common.exception.BusinessException;
 import com.library.librarysystem.entity.*;
 import com.library.librarysystem.mapper.*;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -33,6 +42,23 @@ public class SystemService {
     private final ReaderMapper readerMapper;
     private final NotificationMapper notificationMapper;
     private final PasswordEncoder passwordEncoder;
+
+    @Value("${app.backup-dir}")
+    private String backupDir;
+    @Value("${app.mysql-dump-path}")
+    private String mysqlDumpPath;
+    @Value("${app.mysql-client-path}")
+    private String mysqlClientPath;
+    @Value("${app.mysql-host}")
+    private String mysqlHost;
+    @Value("${app.mysql-port}")
+    private String mysqlPort;
+    @Value("${app.mysql-user}")
+    private String mysqlUser;
+    @Value("${app.mysql-password}")
+    private String mysqlPassword;
+    @Value("${app.mysql-db}")
+    private String mysqlDb;
 
     // ==================== Users ====================
 
@@ -126,6 +152,33 @@ public class SystemService {
         userMapper.updateById(user);
     }
 
+    /** 启用/停用系统用户（status 0=停用 / 1=启用），不允许停用当前登录账号 */
+    public void updateUserStatus(Long id, Integer status, Long operatorId) {
+        if (status == null || (status != 0 && status != 1)) {
+            throw new BusinessException("Invalid status: must be 0 (disabled) or 1 (enabled)");
+        }
+        SysUser user = userMapper.selectById(id);
+        if (user == null) throw new BusinessException("User not found");
+        if (id.equals(operatorId)) throw new BusinessException("不能停用当前登录账号");
+        user.setStatus(status);
+        userMapper.updateById(user);
+    }
+
+    /** 删除系统用户（逻辑删除，释放用户名），不允许删除当前登录账号 */
+    @Transactional
+    public void deleteUser(Long id, Long operatorId) {
+        SysUser user = userMapper.selectById(id);
+        if (user == null) throw new BusinessException("User not found");
+        if (id.equals(operatorId)) throw new BusinessException("不能删除当前登录账号");
+        // 清理角色关联
+        userRoleMapper.delete(new LambdaQueryWrapper<SysUserRole>().eq(SysUserRole::getUserId, id));
+        // 释放 uk_username 唯一索引：删除后同名可重建
+        user.setUsername(user.getUsername() + "_del_" + id);
+        userMapper.updateById(user);
+        // @TableLogic -> 逻辑删除（deleted=1），不影响 reader/borrow_record 外键
+        userMapper.deleteById(id);
+    }
+
     // ==================== Roles ====================
 
     public List<Map<String, Object>> listRoles() {
@@ -192,10 +245,15 @@ public class SystemService {
 
     public List<Map<String, Object>> listMenus() {
         List<SysMenu> all = menuMapper.selectList(new LambdaQueryWrapper<SysMenu>().orderByAsc(SysMenu::getSort));
-        return buildMenuTree(all, 0L);
+        // menu_id -> 授权它的角色集合（distinct），用于展示"被几个角色勾选"及删除影响面
+        Map<Long, Set<Long>> roleSetByMenu = roleMenuMapper.selectList(null).stream()
+                .collect(Collectors.groupingBy(SysRoleMenu::getMenuId,
+                        Collectors.mapping(SysRoleMenu::getRoleId, Collectors.toSet())));
+        return buildMenuTree(all, 0L, roleSetByMenu);
     }
 
-    private List<Map<String, Object>> buildMenuTree(List<SysMenu> all, Long parentId) {
+    private List<Map<String, Object>> buildMenuTree(List<SysMenu> all, Long parentId,
+            Map<Long, Set<Long>> roleSetByMenu) {
         return all.stream().filter(m -> m.getParentId() != null && m.getParentId().equals(parentId)).map(m -> {
             Map<String, Object> item = new HashMap<>();
             item.put("id", m.getId());
@@ -208,9 +266,25 @@ public class SystemService {
             item.put("parentId", m.getParentId());
             item.put("visible", m.getVisible());
             item.put("component", m.getComponent());
-            item.put("children", buildMenuTree(all, m.getId()));
+            item.put("query", m.getQuery());
+            item.put("status", m.getStatus());
+            Set<Long> direct = roleSetByMenu.getOrDefault(m.getId(), Collections.emptySet());
+            item.put("roleCount", direct.size());                                        // 被几个角色直接勾选
+            item.put("subtreeRoles", collectSubtreeRoles(m.getId(), all, roleSetByMenu).size()); // 含子孙去重，删除影响角色数
+            item.put("children", buildMenuTree(all, m.getId(), roleSetByMenu));
             return item;
         }).collect(Collectors.toList());
+    }
+
+    /** 收集某节点及其全部子孙被授权的角色集合（distinct） */
+    private Set<Long> collectSubtreeRoles(Long nodeId, List<SysMenu> all, Map<Long, Set<Long>> roleSetByMenu) {
+        Set<Long> acc = new HashSet<>(roleSetByMenu.getOrDefault(nodeId, Collections.emptySet()));
+        for (SysMenu c : all) {
+            if (c.getParentId() != null && c.getParentId().equals(nodeId)) {
+                acc.addAll(collectSubtreeRoles(c.getId(), all, roleSetByMenu));
+            }
+        }
+        return acc;
     }
 
     @Transactional
@@ -229,7 +303,22 @@ public class SystemService {
     }
 
     public void deleteMenu(Long id) {
-        menuMapper.deleteById(id);
+        // 级联删除：递归收集该节点全部子孙 id，一并删除，并清理 sys_role_menu 引用，
+        // 避免孤儿按钮仍经权限码查询授出权限。
+        List<Long> ids = new ArrayList<>();
+        ids.add(id);
+        collectSubtreeIds(id, ids);
+        roleMenuMapper.delete(new LambdaQueryWrapper<SysRoleMenu>().in(SysRoleMenu::getMenuId, ids));
+        menuMapper.deleteBatchIds(ids);
+    }
+
+    private void collectSubtreeIds(Long parentId, List<Long> out) {
+        List<SysMenu> children = menuMapper.selectList(
+                new LambdaQueryWrapper<SysMenu>().eq(SysMenu::getParentId, parentId));
+        for (SysMenu c : children) {
+            out.add(c.getId());
+            collectSubtreeIds(c.getId(), out);
+        }
     }
 
     private void applyMenuFields(SysMenu menu, Map<String, Object> req) {
@@ -237,11 +326,13 @@ public class SystemService {
         if (req.containsKey("permission")) menu.setPermission((String) req.get("permission"));
         if (req.containsKey("path")) menu.setPath((String) req.get("path"));
         if (req.containsKey("component")) menu.setComponent((String) req.get("component"));
+        if (req.containsKey("query")) menu.setQuery((String) req.get("query"));
         if (req.containsKey("icon")) menu.setIcon((String) req.get("icon"));
         if (req.containsKey("type")) menu.setType(((Number) req.get("type")).intValue());
         if (req.containsKey("sort")) menu.setSort(((Number) req.get("sort")).intValue());
         if (req.containsKey("parentId")) menu.setParentId(req.get("parentId") != null ? ((Number) req.get("parentId")).longValue() : 0L);
         if (req.containsKey("visible")) menu.setVisible(((Number) req.get("visible")).intValue());
+        if (req.containsKey("status")) menu.setStatus(((Number) req.get("status")).intValue());
     }
 
     // ==================== Config ====================
@@ -358,6 +449,12 @@ public class SystemService {
         if (module != null && !module.isEmpty()) {
             qw.eq(SysOperationLog::getModule, module);
         }
+        if (startDate != null && !startDate.isEmpty()) {
+            qw.ge(SysOperationLog::getCreateTime, startDate);
+        }
+        if (endDate != null && !endDate.isEmpty()) {
+            qw.le(SysOperationLog::getCreateTime, endDate + " 23:59:59");
+        }
         qw.orderByDesc(SysOperationLog::getCreateTime);
         IPage<SysOperationLog> p = operationLogMapper.selectPage(new Page<>(page, size), qw);
         List<Map<String, Object>> records = p.getRecords().stream().map(log -> {
@@ -369,6 +466,7 @@ public class SystemService {
             item.put("requestIp", log.getRequestIp());
             item.put("requestMethod", log.getRequestMethod());
             item.put("requestUrl", log.getRequestUrl());
+            item.put("requestParams", log.getRequestParams());
             item.put("result", log.getResult());
             item.put("duration", log.getDuration());
             item.put("createTime", log.getCreateTime() != null ? log.getCreateTime().toString() : null);
@@ -506,29 +604,143 @@ public class SystemService {
         }).collect(Collectors.toList());
     }
 
-    @Transactional
+    /** 手动备份：调用 mysqldump 导出整库到 backup-dir */
     public Map<String, Object> createBackup() {
-        SysBackup backup = new SysBackup();
-        String fileName = "library_backup_" +
-                LocalDateTime.now().toString().replace(":", "").replace("-", "").substring(0, 15) + ".sql";
-        backup.setFileName(fileName);
-        backup.setFilePath("/backups/" + fileName);
-        backup.setFileSize(0L);
-        backup.setBackupType("manual");
-        backup.setBackupStatus(0);
-        backupMapper.insert(backup);
+        Path dir = Paths.get(backupDir);
+        try {
+            Files.createDirectories(dir);
+        } catch (IOException e) {
+            throw new BusinessException("无法创建备份目录: " + e.getMessage());
+        }
+        String fileName = "library_backup_" + DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss").format(LocalDateTime.now()) + ".sql";
+        Path target = dir.resolve(fileName);
+        // 失败时抛 BusinessException，不落库
+        runMysqldump(target);
 
+        SysBackup backup = new SysBackup();
+        backup.setFileName(fileName);
+        backup.setFilePath(target.toAbsolutePath().toString());
+        backup.setFileSize(safeSize(target));
+        backup.setBackupType("manual");
         backup.setBackupStatus(1);
-        backup.setFileSize(5242880L);
-        backupMapper.updateById(backup);
+        backupMapper.insert(backup);
 
         Map<String, Object> result = new HashMap<>();
         result.put("id", backup.getId());
         result.put("fileName", fileName);
-        result.put("fileSize", 5242880L);
-        result.put("fileSizeDisplay", "5.00 MB");
-        result.put("status", 1);
+        result.put("fileSize", backup.getFileSize());
+        result.put("fileSizeDisplay", String.format("%.2f MB", backup.getFileSize() / 1048576.0));
+        result.put("backupType", backup.getBackupType());
+        result.put("backupStatus", backup.getBackupStatus());
         result.put("createTime", backup.getCreateTime() != null ? backup.getCreateTime().toString() : null);
         return result;
+    }
+
+    /** 下载备份文件（流式输出到响应） */
+    public void downloadBackup(Long id, HttpServletResponse response) throws IOException {
+        SysBackup backup = backupMapper.selectById(id);
+        if (backup == null) throw new BusinessException("备份记录不存在");
+        Path file = Paths.get(backup.getFilePath());
+        if (!Files.exists(file)) throw new BusinessException("备份文件不存在，可能已被清理");
+        response.setContentType("application/sql;charset=UTF-8");
+        response.setHeader("Content-Disposition",
+                "attachment; filename*=UTF-8''" + URLEncoder.encode(backup.getFileName(), StandardCharsets.UTF_8).replace("+", "%20"));
+        response.setContentLengthLong(Files.size(file));
+        Files.copy(file, response.getOutputStream());
+        response.getOutputStream().flush();
+    }
+
+    /** 恢复备份：用 mysql 客户端导入 sql 文件（覆盖当前库） */
+    public void restoreBackup(Long id) {
+        SysBackup backup = backupMapper.selectById(id);
+        if (backup == null) throw new BusinessException("备份记录不存在");
+        if (backup.getBackupStatus() == null || backup.getBackupStatus() != 1) {
+            throw new BusinessException("仅可恢复成功的备份");
+        }
+        Path file = Paths.get(backup.getFilePath());
+        if (!Files.exists(file)) throw new BusinessException("备份文件不存在");
+
+        ProcessBuilder pb = new ProcessBuilder(
+                mysqlClientPath,
+                "--host=" + mysqlHost,
+                "--port=" + mysqlPort,
+                "--user=" + mysqlUser,
+                "--password=" + mysqlPassword,
+                "--default-character-set=utf8mb4",
+                mysqlDb);
+        pb.redirectErrorStream(true);
+        pb.redirectInput(file.toFile());
+        try {
+            Process process = pb.start();
+            String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            if (process.waitFor() != 0) {
+                throw new BusinessException("数据库恢复失败: " + truncate(output));
+            }
+        } catch (IOException e) {
+            throw new BusinessException("无法启动 mysql 客户端: " + e.getMessage());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new BusinessException("数据库恢复被中断");
+        }
+    }
+
+    /** 删除备份：删物理文件 + 记录 */
+    public void deleteBackup(Long id) {
+        SysBackup backup = backupMapper.selectById(id);
+        if (backup == null) throw new BusinessException("备份记录不存在");
+        try {
+            Files.deleteIfExists(Paths.get(backup.getFilePath()));
+        } catch (IOException ignored) {
+            // 物理文件已不存在时忽略
+        }
+        backupMapper.deleteById(id);
+    }
+
+    /**
+     * 执行 mysqldump：stdout 重定向到备份文件（避免把 stderr 的警告混入 SQL），
+     * stderr 单独捕获，失败时随异常返回。
+     */
+    private void runMysqldump(Path target) {
+        Path errFile = target.resolveSibling(target.getFileName().toString() + ".err");
+        ProcessBuilder pb = new ProcessBuilder(
+                mysqlDumpPath,
+                "--host=" + mysqlHost,
+                "--port=" + mysqlPort,
+                "--user=" + mysqlUser,
+                "--password=" + mysqlPassword,
+                "--single-transaction",
+                "--default-character-set=utf8mb4",
+                "--routines",
+                "--databases",
+                mysqlDb);
+        pb.redirectOutput(target.toFile());
+        pb.redirectError(errFile.toFile());
+        try {
+            Process process = pb.start();
+            if (process.waitFor() != 0) {
+                throw new BusinessException("mysqldump 执行失败: " + truncate(readText(errFile)));
+            }
+        } catch (IOException e) {
+            throw new BusinessException("无法启动 mysqldump: " + e.getMessage());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new BusinessException("备份被中断");
+        } finally {
+            try { Files.deleteIfExists(errFile); } catch (IOException ignored) { }
+        }
+    }
+
+    private long safeSize(Path p) {
+        try { return Files.size(p); } catch (IOException e) { return 0L; }
+    }
+
+    private String readText(Path p) {
+        try { return new String(Files.readAllBytes(p), StandardCharsets.UTF_8); }
+        catch (IOException e) { return ""; }
+    }
+
+    private String truncate(String s) {
+        if (s == null) return "";
+        return s.length() > 300 ? s.substring(0, 300) + "..." : s;
     }
 }

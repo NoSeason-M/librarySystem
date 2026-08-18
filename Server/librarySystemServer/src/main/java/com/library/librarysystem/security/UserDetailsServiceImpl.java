@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.library.librarysystem.entity.SysRole;
 import com.library.librarysystem.entity.SysUser;
 import com.library.librarysystem.entity.SysUserRole;
+import com.library.librarysystem.mapper.SysMenuMapper;
 import com.library.librarysystem.mapper.SysRoleMapper;
 import com.library.librarysystem.mapper.SysUserMapper;
 import com.library.librarysystem.mapper.SysUserRoleMapper;
@@ -23,6 +24,7 @@ public class UserDetailsServiceImpl implements UserDetailsService {
     private final SysUserMapper userMapper;
     private final SysUserRoleMapper userRoleMapper;
     private final SysRoleMapper roleMapper;
+    private final SysMenuMapper menuMapper;
 
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
@@ -44,6 +46,9 @@ public class UserDetailsServiceImpl implements UserDetailsService {
                 .filter(r -> r != null)
                 .collect(Collectors.toList());
 
-        return new UserDetailsImpl(user, roleCodes);
+        // Load button-level permission codes (sys_role_menu → sys_menu.permission)
+        List<String> permissions = menuMapper.selectPermissionCodesByUserId(user.getId());
+
+        return new UserDetailsImpl(user, roleCodes, permissions);
     }
 }

@@ -1,6 +1,7 @@
 package com.library.librarysystem.controller;
 
 import com.library.librarysystem.common.Result;
+import com.library.librarysystem.common.annotation.OperationLog;
 import com.library.librarysystem.security.UserDetailsImpl;
 import com.library.librarysystem.service.ReaderService;
 import lombok.RequiredArgsConstructor;
@@ -18,7 +19,7 @@ public class ReaderController {
     private final ReaderService readerService;
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ROLE_ADMIN', 'ROLE_LIBRARIAN')")
+    @PreAuthorize("hasAuthority('reader:list')")
     public Result<Map<String, Object>> list(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) Long readerTypeId,
@@ -35,19 +36,22 @@ public class ReaderController {
     @GetMapping("/types") public Result<List<Map<String, Object>>> types() {
         return Result.success(readerService.getReaderTypes());
     }
-    @GetMapping("/{id}") @PreAuthorize("hasAnyRole('ROLE_ADMIN', 'ROLE_LIBRARIAN')")
+    @GetMapping("/{id}") @PreAuthorize("hasAuthority('reader:list')")
     public Result<Map<String, Object>> detail(@PathVariable Long id) {
         return Result.success(readerService.getReaderDetail(id));
     }
-    @PostMapping @PreAuthorize("hasAnyRole('ROLE_ADMIN', 'ROLE_LIBRARIAN')")
+    @OperationLog(module = "reader", operation = "新增读者")
+    @PostMapping @PreAuthorize("hasAuthority('reader:create')")
     public Result<Map<String, Object>> create(@RequestBody Map<String, Object> req) {
         return Result.success(readerService.createReader(req));
     }
-    @PutMapping("/{id}") @PreAuthorize("hasAnyRole('ROLE_ADMIN', 'ROLE_LIBRARIAN')")
+    @OperationLog(module = "reader", operation = "编辑读者")
+    @PutMapping("/{id}") @PreAuthorize("hasAuthority('reader:edit')")
     public Result<Void> update(@PathVariable Long id, @RequestBody Map<String, Object> req) {
         readerService.updateReader(id, req); return Result.success();
     }
-    @PutMapping("/{id}/card") @PreAuthorize("hasAnyRole('ROLE_ADMIN', 'ROLE_LIBRARIAN')")
+    @OperationLog(module = "reader", operation = "读者卡片操作")
+    @PutMapping("/{id}/card") @PreAuthorize("hasAuthority('reader:card')")
     public Result<Void> cardAction(@PathVariable Long id, @RequestBody Map<String, String> req) {
         readerService.updateCardStatus(id, req.get("action")); return Result.success();
     }
@@ -59,6 +63,7 @@ public class ReaderController {
         return Result.success(readerService.getMyProfile(userDetails.getId()));
     }
 
+    @OperationLog(module = "reader", operation = "修改个人信息")
     @PutMapping("/my-profile")
     public Result<Void> updateMyProfile(@AuthenticationPrincipal UserDetailsImpl userDetails,
             @RequestBody Map<String, Object> req) {

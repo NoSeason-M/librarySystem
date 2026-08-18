@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.library.librarysystem.common.Result;
+import com.library.librarysystem.common.annotation.OperationLog;
 import com.library.librarysystem.common.exception.BusinessException;
 import com.library.librarysystem.entity.FineRecord;
 import com.library.librarysystem.entity.Reader;
@@ -97,8 +98,9 @@ public class FineController {
     /**
      * Pay a single fine.
      */
+    @OperationLog(module = "fine", operation = "缴纳罚款")
     @PostMapping("/{id}/pay")
-    @PreAuthorize("hasAnyRole('ROLE_ADMIN', 'ROLE_LIBRARIAN')")
+    @PreAuthorize("hasAuthority('fine:pay')")
     @Transactional
     public Result<Void> pay(@PathVariable Long id, @RequestBody(required = false) Map<String, String> req) {
         FineRecord fine = fineRecordMapper.selectById(id);
@@ -117,8 +119,9 @@ public class FineController {
     /**
      * Waive a single fine.
      */
+    @OperationLog(module = "fine", operation = "豁免罚款")
     @PutMapping("/{id}/waive")
-    @PreAuthorize("hasAnyRole('ROLE_ADMIN', 'ROLE_LIBRARIAN')")
+    @PreAuthorize("hasAuthority('fine:waive')")
     @Transactional
     public Result<Void> waive(@PathVariable Long id, @RequestBody Map<String, String> req) {
         FineRecord fine = fineRecordMapper.selectById(id);
@@ -135,8 +138,9 @@ public class FineController {
     /**
      * Batch pay fines.
      */
+    @OperationLog(module = "fine", operation = "批量缴纳罚款")
     @PostMapping("/batch-pay")
-    @PreAuthorize("hasAnyRole('ROLE_ADMIN', 'ROLE_LIBRARIAN')")
+    @PreAuthorize("hasAuthority('fine:pay')")
     @Transactional
     public Result<Void> batchPay(@RequestBody Map<String, Object> req) {
         List<Integer> ids = (List<Integer>) req.get("ids");
@@ -155,8 +159,9 @@ public class FineController {
     /**
      * Batch waive fines.
      */
+    @OperationLog(module = "fine", operation = "批量豁免罚款")
     @PutMapping("/batch-waive")
-    @PreAuthorize("hasAnyRole('ROLE_ADMIN', 'ROLE_LIBRARIAN')")
+    @PreAuthorize("hasAuthority('fine:waive')")
     @Transactional
     public Result<Void> batchWaive(@RequestBody Map<String, Object> req) {
         List<Integer> ids = (List<Integer>) req.get("ids");
@@ -177,7 +182,7 @@ public class FineController {
      * Get stats summary for fines management.
      */
     @GetMapping("/summary")
-    @PreAuthorize("hasAnyRole('ROLE_ADMIN', 'ROLE_LIBRARIAN')")
+    @PreAuthorize("hasAuthority('fine:list')")
     public Result<Map<String, Object>> summary() {
         List<FineRecord> all = fineRecordMapper.selectList(null);
 

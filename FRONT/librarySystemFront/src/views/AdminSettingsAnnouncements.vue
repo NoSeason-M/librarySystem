@@ -51,7 +51,7 @@ onMounted(() => { loadList() })
   <div class="settings-page">
     <main class="main">
       <header class="header">
-        <div class="header-left"><button class="btn-back" @click="goBack">&#8592;</button></div>
+        <div class="header-left"><button class="btn-back" @click="goBack">←</button></div>
         <button class="btn-primary" @click="openCreate">+ 创建</button>
       </header>
       <div class="table">

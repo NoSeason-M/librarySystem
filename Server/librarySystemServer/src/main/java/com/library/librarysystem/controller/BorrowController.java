@@ -1,6 +1,7 @@
 package com.library.librarysystem.controller;
 
 import com.library.librarysystem.common.Result;
+import com.library.librarysystem.common.annotation.OperationLog;
 import com.library.librarysystem.security.UserDetailsImpl;
 import com.library.librarysystem.service.BorrowService;
 import lombok.RequiredArgsConstructor;
@@ -46,7 +47,7 @@ public class BorrowController {
      * Look up reader by reader card number.
      */
     @PostMapping("/check-reader")
-    @PreAuthorize("hasAnyRole('ROLE_ADMIN', 'ROLE_LIBRARIAN')")
+    @PreAuthorize("hasAuthority('borrow:create')")
     public Result<Map<String, Object>> checkReader(@RequestBody Map<String, String> req) {
         return Result.success(borrowService.checkReader(req.get("readerNo")));
     }
@@ -55,7 +56,7 @@ public class BorrowController {
      * Check a book barcode is available for borrowing.
      */
     @PostMapping("/check-barcode")
-    @PreAuthorize("hasAnyRole('ROLE_ADMIN', 'ROLE_LIBRARIAN')")
+    @PreAuthorize("hasAuthority('borrow:create')")
     public Result<Map<String, Object>> checkBarcode(@RequestBody Map<String, String> req) {
         return Result.success(borrowService.checkBarcode(req.get("barcode")));
     }
@@ -64,8 +65,9 @@ public class BorrowController {
      * Execute borrowing for one or more barcodes.
      * Matches API.md 5.1: POST /borrow
      */
+    @OperationLog(module = "borrow", operation = "借书")
     @PostMapping
-    @PreAuthorize("hasAnyRole('ROLE_ADMIN', 'ROLE_LIBRARIAN')")
+    @PreAuthorize("hasAuthority('borrow:create')")
     public Result<Map<String, Object>> borrow(
             @RequestBody Map<String, Object> req,
             @AuthenticationPrincipal UserDetailsImpl user) {
@@ -80,6 +82,7 @@ public class BorrowController {
      * Renew a borrowed book.
      * Matches API.md 5.3: POST /borrow/{id}/renew
      */
+    @OperationLog(module = "borrow", operation = "续借")
     @PostMapping("/{id}/renew")
     public Result<Map<String, Object>> renew(
             @PathVariable Long id,
@@ -94,7 +97,7 @@ public class BorrowController {
      * Look up an active borrow record by barcode for return.
      */
     @PostMapping("/find-return")
-    @PreAuthorize("hasAnyRole('ROLE_ADMIN', 'ROLE_LIBRARIAN')")
+    @PreAuthorize("hasAuthority('borrow:return')")
     public Result<Map<String, Object>> findReturn(@RequestBody Map<String, String> req) {
         return Result.success(borrowService.findReturnByBarcode(req.get("barcode")));
     }
@@ -103,8 +106,9 @@ public class BorrowController {
      * Execute return for borrowed books (batch).
      * Matches API.md 5.2: PUT /borrow/return {barcodes: [...]}
      */
+    @OperationLog(module = "borrow", operation = "还书")
     @PutMapping("/return")
-    @PreAuthorize("hasAnyRole('ROLE_ADMIN', 'ROLE_LIBRARIAN')")
+    @PreAuthorize("hasAuthority('borrow:return')")
     public Result<Map<String, Object>> doReturn(
             @RequestBody Map<String, Object> req,
             @AuthenticationPrincipal UserDetailsImpl user) {

@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { checkReader, checkBarcode, borrowBooks, findReturn, returnBooks } from '../api/borrow'
+import { listReaders } from '../api/readers'
+import AppSearchBox from '../components/AppSearchBox.vue'
 
 // ======== No tab state — both panels always visible ========
 
@@ -24,6 +26,34 @@ const barcodeInput = ref('')
 const scannedBooks = ref<any[]>([])
 const borrowLoading = ref(false)
 const borrowResult = ref<any>(null)
+
+// 读者联想搜索
+const readerSuggestions = ref<any[]>([])
+const suggestLoading = ref(false)
+let searchTimer: ReturnType<typeof setTimeout> | null = null
+
+function onReaderInput() {
+  if (searchTimer) clearTimeout(searchTimer)
+  const kw = readerNoInput.value.trim()
+  if (!kw) { readerSuggestions.value = []; return }
+  suggestLoading.value = true
+  searchTimer = setTimeout(async () => {
+    try {
+      const r = await listReaders(kw, undefined, undefined, 1, 8)
+      readerSuggestions.value = r.records || []
+    } catch { readerSuggestions.value = [] } finally { suggestLoading.value = false }
+  }, 300)
+}
+
+function selectReaderSuggestion(r: any) {
+  if (searchTimer) clearTimeout(searchTimer)
+  readerSuggestions.value = []
+  readerNoInput.value = r.readerNo
+  lookupReader()
+}
+
+watch(readerNoInput, () => onReaderInput())
+onUnmounted(() => { if (searchTimer) clearTimeout(searchTimer) })
 
 // ======== Return state ========
 const returnBarcodeInput = ref('')
@@ -142,19 +172,20 @@ async function confirmReturn() {
         <div class="abr-section">
           <div class="abr-section-label">步骤 1：输入读者证号</div>
           <div class="abr-row">
-            <div class="abr-input-icon">
-              <span class="abr-icon">🔍</span>
-              <input
+            <div class="abr-reader-search">
+              <AppSearchBox
                 v-model="readerNoInput"
-                class="abr-input"
+                :suggestions="readerSuggestions"
+                :loading="suggestLoading"
                 placeholder="扫描或输入读者证号..."
-                @keyup.enter="lookupReader"
+                empty-text="未找到相关读者"
+                button-text="查询"
+                :suggest-label="(r: any) => r.realName"
+                :suggest-sub="(r: any) => r.readerNo + (r.phone ? ' · ' + r.phone : '')"
+                @select="selectReaderSuggestion"
+                @search="lookupReader"
               />
             </div>
-            <button class="abr-btn abr-btn--primary" :disabled="readerLoading || !readerNoInput.trim()" @click="lookupReader">
-              <span v-if="readerLoading" class="abr-spinner" />
-              <span v-else>查询</span>
-            </button>
           </div>
 
           <!-- Reader Info Card -->
@@ -185,7 +216,7 @@ async function confirmReturn() {
                 @keyup.enter="addBook"
               />
             </div>
-            <button class="abr-btn abr-btn--primary" :disabled="!barcodeInput.trim()" @click="addBook">+</button>
+            <button v-perm="'borrow:create'" class="abr-btn abr-btn--primary" :disabled="!barcodeInput.trim()" @click="addBook">+</button>
           </div>
 
           <!-- Available slots -->
@@ -219,6 +250,7 @@ async function confirmReturn() {
 
           <!-- Confirm Button -->
           <button
+            v-perm="'borrow:create'"
             v-if="readerInfo && scannedBooks.length > 0"
             class="abr-confirm-btn"
             :disabled="borrowLoading"
@@ -258,7 +290,7 @@ async function confirmReturn() {
                 @keyup.enter="lookupReturn"
               />
             </div>
-            <button class="abr-btn abr-btn--primary" :disabled="returnLoading || !returnBarcodeInput.trim()" @click="lookupReturn">
+            <button v-perm="'borrow:return'" class="abr-btn abr-btn--primary" :disabled="returnLoading || !returnBarcodeInput.trim()" @click="lookupReturn">
               <span v-if="returnLoading" class="abr-spinner" />
               <span v-else>查找</span>
             </button>
@@ -288,6 +320,7 @@ async function confirmReturn() {
 
           <!-- Confirm Return -->
           <button
+            v-perm="'borrow:return'"
             class="abr-confirm-btn abr-confirm-btn--return"
             :disabled="returnLoading"
             @click="confirmReturn"
@@ -324,6 +357,7 @@ async function confirmReturn() {
 .abr-section { display: flex; flex-direction: column; gap: 12px; }
 .abr-section-label { font-family: var(--font-sans, Inter); font-size: 13px; font-weight: 600; color: var(--text-primary, #1A1F36); }
 .abr-row { display: flex; gap: 10px; align-items: center; }
+.abr-reader-search { width: 340px; max-width: 100%; }
 .abr-input-icon { display: flex; align-items: center; gap: 8px; background: var(--bg-secondary, #F3F5FA); border: 1.5px solid var(--border, #E0E4EE); border-radius: var(--input-radius, 12px); padding: 10px 14px; width: 240px; transition: border-color 0.2s; }
 .abr-input-icon:focus-within { border-color: var(--accent, #6366F1); background: var(--bg-primary, #FFF); }
 .abr-input-icon--fill { flex: 1; width: auto; }

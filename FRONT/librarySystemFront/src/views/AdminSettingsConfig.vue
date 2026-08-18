@@ -75,9 +75,9 @@ onMounted(() => { loadConfigs() })
             <div v-if="editingId !== c.id" class="config-value">{{ c.configValue || '—' }}</div>
             <div v-else class="config-edit-row"><div class="input-box"><input v-model="editValue" type="text" @keyup.enter="saveEdit(c.id)" /></div></div>
             <div class="config-actions">
-              <button v-if="editingId !== c.id" class="btn-sm btn-sm--edit" @click="startEdit(c)">编辑</button>
+              <button v-perm="'system:config:edit'" v-if="editingId !== c.id" class="btn-sm btn-sm--edit" @click="startEdit(c)">编辑</button>
               <template v-else>
-                <button class="btn-sm btn-sm--edit" :disabled="saving" @click="saveEdit(c.id)">保存</button>
+                <button v-perm="'system:config:edit'" class="btn-sm btn-sm--edit" :disabled="saving" @click="saveEdit(c.id)">保存</button>
                 <button class="btn-sm btn-sm--del" @click="cancelEdit">取消</button>
               </template>
             </div>

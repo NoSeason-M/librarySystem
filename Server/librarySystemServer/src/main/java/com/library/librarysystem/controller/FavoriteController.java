@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.library.librarysystem.common.Result;
+import com.library.librarysystem.common.annotation.OperationLog;
 import com.library.librarysystem.entity.Favorite;
 import com.library.librarysystem.entity.BookInfo;
 import com.library.librarysystem.entity.Reader;
@@ -71,6 +72,7 @@ public class FavoriteController {
         return Result.success(Map.of("favorited", favorited));
     }
 
+    @OperationLog(module = "favorite", operation = "收藏图书")
     @PostMapping
     public Result<Void> add(@RequestBody Map<String, Object> req) {
         Long bookInfoId = ((Number) req.get("bookInfoId")).longValue();
@@ -86,6 +88,7 @@ public class FavoriteController {
         return Result.success();
     }
 
+    @OperationLog(module = "favorite", operation = "取消收藏")
     @DeleteMapping
     public Result<Void> remove(@RequestParam Long bookInfoId, @RequestParam String readerNo) {
         Reader reader = readerMapper.selectOne(

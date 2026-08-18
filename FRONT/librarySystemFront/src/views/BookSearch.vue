@@ -7,6 +7,7 @@ import type { BookItem } from '../api/books'
 import NotifBell from '../components/NotifBell.vue'
 import AppLogo from '../components/AppLogo.vue'
 import UserMenu from '../components/UserMenu.vue'
+import AppSearchBox from '../components/AppSearchBox.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -24,6 +25,33 @@ const total = ref(0)
 const currentPage = ref(1)
 const pageSize = ref(12)
 const totalPages = ref(0)
+
+// Typeahead suggestions
+const bookSuggestions = ref<any[]>([])
+const suggestLoading = ref(false)
+let searchTimer: ReturnType<typeof setTimeout> | null = null
+
+function onSearchInput() {
+  if (searchTimer) clearTimeout(searchTimer)
+  const kw = keyword.value.trim()
+  if (!kw) { bookSuggestions.value = []; return }
+  suggestLoading.value = true
+  searchTimer = setTimeout(async () => {
+    try {
+      const r = await searchBooks({ keyword: kw, page: 1, size: 8 })
+      bookSuggestions.value = r.records || []
+    } catch { bookSuggestions.value = [] } finally { suggestLoading.value = false }
+  }, 300)
+}
+
+function selectBookSuggestion(b: any) {
+  if (searchTimer) clearTimeout(searchTimer)
+  bookSuggestions.value = []
+  keyword.value = b.title
+  onSearch()
+}
+
+watch(keyword, () => onSearchInput())
 
 // Filter state
 const filters = ref({
@@ -297,25 +325,28 @@ function goPage(page: number | string) {
 
     <!-- Search Header -->
     <div class="search-header">
-      <div class="search-bar">
-        <span class="search-icon">🔍</span>
-        <div class="search-input-area">
-          <input
-            v-model="keyword"
-            class="search-input"
-            placeholder="按书名、作者或ISBN搜索..."
-            @keyup.enter="onSearch"
-          />
-        </div>
-        <button class="search-btn" @click="onSearch">搜索</button>
-        <button
-          :class="['filter-toggle', { 'filter-toggle--active': showFilters }]"
-          @click="toggleFilters"
-          :title="showFilters ? '收起筛选' : '展开筛选'"
+      <div class="book-search-wrap">
+        <AppSearchBox
+          v-model="keyword"
+          variant="white"
+          :suggestions="bookSuggestions"
+          :loading="suggestLoading"
+          placeholder="按书名、作者或ISBN搜索..."
+          empty-text="未找到相关图书"
+          :suggest-label="(b: any) => b.title"
+          :suggest-sub="(b: any) => b.author + (b.isbn ? ' · ' + b.isbn : '')"
+          @select="selectBookSuggestion"
+          @search="onSearch"
         >
-          <span v-if="hasActiveFilters()" class="filter-dot"></span>
-          筛选
-        </button>
+          <button
+            :class="['filter-toggle', { 'filter-toggle--active': showFilters }]"
+            @click="toggleFilters"
+            :title="showFilters ? '收起筛选' : '展开筛选'"
+          >
+            <span v-if="hasActiveFilters()" class="filter-dot"></span>
+            筛选
+          </button>
+        </AppSearchBox>
       </div>
 
       <!-- Sort & Result count -->
@@ -572,68 +603,9 @@ function goPage(page: number | string) {
   gap: 16px;
 }
 
-.search-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.book-search-wrap {
   width: 100%;
   max-width: 720px;
-  height: 48px;
-  padding: 4px 6px 4px 20px;
-  border-radius: 999px;
-  background: var(--bg-primary, #FFFFFF);
-  border: 1.5px solid var(--border, #E0E4EE);
-  transition: border-color 0.15s;
-}
-
-.search-bar:focus-within {
-  border-color: var(--accent, #6366F1);
-}
-
-.search-icon {
-  font-size: 16px;
-  line-height: 1;
-  flex-shrink: 0;
-}
-
-.search-input-area {
-  flex: 1;
-  height: 100%;
-  display: flex;
-  align-items: center;
-}
-
-.search-input {
-  width: 100%;
-  background: transparent;
-  border: none;
-  outline: none;
-  font-family: var(--font-sans, 'Inter', sans-serif);
-  font-size: 14px;
-  color: var(--text-primary, #1A1F36);
-}
-
-.search-input::placeholder {
-  color: var(--text-muted, #8A93A6);
-}
-
-.search-btn {
-  padding: 10px 20px;
-  border-radius: 999px;
-  background: var(--accent, #6366F1);
-  color: var(--text-inverse, #FFFFFF);
-  font-family: var(--font-sans, 'Inter', sans-serif);
-  font-size: 13px;
-  font-weight: 600;
-  border: none;
-  cursor: pointer;
-  white-space: nowrap;
-  flex-shrink: 0;
-  transition: opacity 0.15s;
-}
-
-.search-btn:hover {
-  opacity: 0.9;
 }
 
 .filter-toggle {

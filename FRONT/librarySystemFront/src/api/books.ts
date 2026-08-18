@@ -63,6 +63,9 @@ export async function updateBook(id: number, data: any) {
 export async function deleteBook(id: number) {
   return http.delete(`/books/${id}`) as any
 }
+export async function changeBookStatus(id: number, status: number) {
+  return http.put(`/books/${id}/status`, { status }) as any
+}
 export async function uploadCover(id: number, file: File) {
   const fd = new FormData()
   fd.append('file', file)

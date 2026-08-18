@@ -2,6 +2,7 @@
 import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { getCurrentBorrowing, getBorrowSummary, renewBook } from '../api/borrow'
+import AppSearchBox from '../components/AppSearchBox.vue'
 
 const router = useRouter()
 const loading = ref(true)
@@ -46,6 +47,20 @@ const filtered = computed(() => {
   )
 })
 
+// 联想搜索：从当前借阅记录中即时过滤
+const localSuggestions = computed(() => {
+  const kw = keyword.value.trim().toLowerCase()
+  if (!kw) return []
+  return currentBorrowings.value.filter(b =>
+    b.bookTitle?.toLowerCase().includes(kw) ||
+    b.barcode?.toLowerCase().includes(kw)
+  ).slice(0, 6)
+})
+
+function selectSuggestion(b: any) {
+  keyword.value = b.bookTitle
+}
+
 function goToBookDetail(bookInfoId: number) {
   if (bookInfoId) router.push('/books/' + bookInfoId)
 }
@@ -69,10 +84,16 @@ async function handleRenew(recordId: number, event: Event) {
   <div class="borrowing-page">
     <!-- Header -->
     <div class="page-header">
-      <div class="search-bar">
-        <span class="search-icon">🔍</span>
-        <input v-model="keyword" class="search-input" placeholder="搜索图书..." @keyup.enter="() => {}" />
-        <button class="search-btn">搜索</button>
+      <div class="borrow-search-wrap">
+        <AppSearchBox
+          v-model="keyword"
+          :suggestions="localSuggestions"
+          placeholder="搜索图书或条码号..."
+          empty-text="未找到相关记录"
+          :suggest-label="(b: any) => b.bookTitle"
+          :suggest-sub="(b: any) => b.barcode || ''"
+          @select="selectSuggestion"
+        />
       </div>
     </div>
 
@@ -133,11 +154,7 @@ async function handleRenew(recordId: number, event: Event) {
 .borrowing-page { display: flex; flex-direction: column; gap: 28px; padding: 8px 0; }
 .page-header { display: flex; justify-content: space-between; align-items: center; }
 .page-title { font-family: var(--font-sans,Inter); font-size: 24px; font-weight: 700; color: var(--text-primary,#1A1F36); margin: 0; }
-.search-bar { display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 20px; border-radius: 999px; background: var(--bg-primary,#FFF); border: 1.5px solid var(--border,#E0E4EE); }
-.search-icon { font-size: 14px; color: var(--text-muted,#8A93A6); }
-.search-input { width: 160px; background: transparent; border: none; outline: none; font-family: var(--font-sans,Inter); font-size: 13px; color: var(--text-primary,#1A1F36); }
-.search-input::placeholder { color: var(--text-muted,#8A93A6); }
-.search-btn { padding: 10px 20px; border-radius: 999px; background: var(--accent,#6366F1); color: var(--text-inverse,#FFF); font-family: var(--font-sans,Inter); font-size: 13px; font-weight: 600; border: none; cursor: pointer; }
+.borrow-search-wrap { width: 360px; max-width: 100%; }
 .loading-msg { padding: 40px; text-align: center; color: var(--text-muted,#8A93A6); font-size: 14px; }
 .stats-row { display: flex; gap: 16px; }
 .stat-card { flex: 1; padding: 20px; background: linear-gradient(180deg, var(--card-bg-top, #E2E5EC) 0%, var(--card-bg-bottom, #EDEFF5) 100%); border-radius: var(--card-radius,16px); border: 1px solid var(--card-border, #F7FAFF); box-shadow: none; display: flex; flex-direction: column; align-items: center; gap: 4px; }

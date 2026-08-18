@@ -259,6 +259,7 @@ public class BorrowService {
 
                 BookInfo book = bookInfoMapper.selectById(copy.getBookId());
                 if (book == null) throw new BusinessException("Book metadata not found");
+                if (book.getStatus() != 1) throw new BusinessException("Book is not active");
 
                 // Create borrow record
                 BorrowRecord rec = new BorrowRecord();

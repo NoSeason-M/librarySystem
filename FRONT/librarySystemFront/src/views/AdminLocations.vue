@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
 import { listLocations, createLocation, updateLocation, deleteLocation, type LocationItem } from '../api/locations'
+import AppSearchBox from '../components/AppSearchBox.vue'
 
 const loading = ref(true)
 const locations = ref<LocationItem[]>([])
@@ -34,6 +35,20 @@ const filtered = computed(() => {
     l.code.toLowerCase().includes(kw)
   )
 })
+
+// 联想搜索：从本地馆藏地点列表即时过滤
+const localSuggestions = computed(() => {
+  const kw = keyword.value.trim().toLowerCase()
+  if (!kw) return []
+  return locations.value.filter(l =>
+    l.name.toLowerCase().includes(kw) ||
+    l.code.toLowerCase().includes(kw)
+  ).slice(0, 6)
+})
+
+function selectSuggestion(l: any) {
+  keyword.value = l.name
+}
 
 function openCreate() {
   modalMode.value = 'create'
@@ -89,13 +104,20 @@ async function handleDelete(id: number, name: string) {
         <div class="header-left">
           <button class="btn-back" @click="$router.push('/admin/books')">←</button>
         </div>
-        <button class="btn-add" @click="openCreate"><span class="btn-add__icon">+</span><span>新增地点</span></button>
+        <button v-perm="'location:create'" class="btn-add" @click="openCreate"><span class="btn-add__icon">+</span><span>新增地点</span></button>
       </header>
 
       <div class="toolbar">
-        <div class="search-box">
-          <span class="search-icon">🔍</span>
-          <input v-model="keyword" class="search-input" placeholder="搜索名称或编码..." />
+        <div class="loc-search-wrap">
+          <AppSearchBox
+            v-model="keyword"
+            :suggestions="localSuggestions"
+            placeholder="搜索名称或编码..."
+            empty-text="未找到相关地点"
+            :suggest-label="(l: any) => l.name"
+            :suggest-sub="(l: any) => l.code || ''"
+            @select="selectSuggestion"
+          />
         </div>
       </div>
 
@@ -129,8 +151,8 @@ async function handleDelete(id: number, name: string) {
           </div>
           <div class="td-spacer"></div>
           <div class="td td--actions" style="width:120px">
-            <button class="btn-sm btn-sm--edit" @click="openEdit(l)">编辑</button>
-            <button class="btn-sm btn-sm--del" @click="handleDelete(l.id, l.name)">删除</button>
+            <button v-perm="'location:edit'" class="btn-sm btn-sm--edit" @click="openEdit(l)">编辑</button>
+            <button v-perm="'location:delete'" class="btn-sm btn-sm--del" @click="handleDelete(l.id, l.name)">删除</button>
           </div>
         </div>
       </div>
@@ -163,7 +185,7 @@ async function handleDelete(id: number, name: string) {
         </div>
         <div class="modal__footer">
           <button class="btn-cancel" @click="showModal = false">取消</button>
-          <button class="btn-primary" :disabled="saving" @click="submitForm">
+          <button v-perm="['location:create','location:edit']" class="btn-primary" :disabled="saving" @click="submitForm">
             <span v-if="saving" class="spinner"></span><span v-else>{{ modalMode === 'create' ? '创建' : '保存' }}</span>
           </button>
         </div>
@@ -183,10 +205,7 @@ async function handleDelete(id: number, name: string) {
 .btn-add__icon { font-size: 16px; line-height: 1; }
 
 .toolbar { display: flex; gap: 12px; align-items: center; }
-.search-box { display: flex; align-items: center; gap: 8px; width: 320px; padding: 10px 16px; border-radius: var(--input-radius,12px); background: var(--bg-primary,#FFF); border: 1.5px solid var(--border,#E0E4EE); }
-.search-icon { font-size: 14px; color: var(--text-muted,#8A93A6); }
-.search-input { flex: 1; background: transparent; border: none; outline: none; font-family: var(--font-sans,Inter); font-size: 13px; color: var(--text-primary,#1A1F36); }
-.search-input::placeholder { color: var(--text-muted,#8A93A6); }
+.loc-search-wrap { width: 360px; max-width: 100%; }
 
 .header-left { display: flex; align-items: center; gap: 12px; }
 .btn-back { width: 36px; height: 36px; border-radius: var(--button-radius,999px); background: var(--bg-primary,#FFF); border: 1px solid var(--border,#E0E4EE); cursor: pointer; font-size: 16px; display: flex; align-items: center; justify-content: center; color: var(--text-secondary,#5A6478); flex-shrink: 0; }

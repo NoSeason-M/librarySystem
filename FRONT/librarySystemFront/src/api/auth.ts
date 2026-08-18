@@ -16,6 +16,7 @@ export interface LoginResult {
   realName: string
   roles: string[]
   permissions: string[]
+  menus: number[]
 }
 
 export interface CaptchaResult {
@@ -67,6 +68,11 @@ export async function refreshTokenApi(refreshToken: string): Promise<{ accessTok
 /** Register */
 export async function registerApi(params: RegisterParams): Promise<any> {
   return http.post('/auth/register', params) as any
+}
+
+/** Get current user (roles + permissions) */
+export async function meApi(): Promise<LoginResult> {
+  return http.get('/auth/me') as any
 }
 
 /** Change password */

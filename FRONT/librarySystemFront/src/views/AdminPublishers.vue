@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
 import http from '../api/index'
+import AppSearchBox from '../components/AppSearchBox.vue'
 
 interface PublisherItem {
   id: number
@@ -42,6 +43,20 @@ const filtered = computed(() => {
     (p.shortName || '').toLowerCase().includes(kw)
   )
 })
+
+// 联想搜索：从本地出版社列表即时过滤
+const localSuggestions = computed(() => {
+  const kw = keyword.value.trim().toLowerCase()
+  if (!kw) return []
+  return publishers.value.filter(p =>
+    p.name.toLowerCase().includes(kw) ||
+    (p.shortName || '').toLowerCase().includes(kw)
+  ).slice(0, 6)
+})
+
+function selectSuggestion(p: any) {
+  keyword.value = p.name
+}
 
 function openCreate() {
   modalMode.value = 'create'
@@ -96,13 +111,20 @@ async function handleDelete(id: number, name: string) {
         <div class="header-left">
           <button class="btn-back" @click="$router.push('/admin/books')">←</button>
         </div>
-        <button class="btn-add" @click="openCreate"><span class="btn-add__icon">+</span><span>新增出版社</span></button>
+        <button v-perm="'publisher:create'" class="btn-add" @click="openCreate"><span class="btn-add__icon">+</span><span>新增出版社</span></button>
       </header>
 
       <div class="toolbar">
-        <div class="search-box">
-          <span class="search-icon">🔍</span>
-          <input v-model="keyword" class="search-input" placeholder="搜索名称或简称..." />
+        <div class="pub-search-wrap">
+          <AppSearchBox
+            v-model="keyword"
+            :suggestions="localSuggestions"
+            placeholder="搜索名称或简称..."
+            empty-text="未找到相关出版社"
+            :suggest-label="(p: any) => p.name"
+            :suggest-sub="(p: any) => p.shortName || ''"
+            @select="selectSuggestion"
+          />
         </div>
       </div>
 
@@ -128,8 +150,8 @@ async function handleDelete(id: number, name: string) {
           <span class="td td--secondary" style="width:260px">{{ p.address || '—' }}</span>
           <div class="td-spacer"></div>
           <div class="td td--actions" style="width:120px">
-            <button class="btn-sm btn-sm--edit" @click="openEdit(p)">编辑</button>
-            <button class="btn-sm btn-sm--del" @click="handleDelete(p.id, p.name)">删除</button>
+            <button v-perm="'publisher:edit'" class="btn-sm btn-sm--edit" @click="openEdit(p)">编辑</button>
+            <button v-perm="'publisher:delete'" class="btn-sm btn-sm--del" @click="handleDelete(p.id, p.name)">删除</button>
           </div>
         </div>
       </div>
@@ -153,7 +175,7 @@ async function handleDelete(id: number, name: string) {
         </div>
         <div class="modal__footer">
           <button class="btn-cancel" @click="showModal = false">取消</button>
-          <button class="btn-primary" :disabled="saving" @click="submitForm">
+          <button v-perm="['publisher:create','publisher:edit']" class="btn-primary" :disabled="saving" @click="submitForm">
             <span v-if="saving" class="spinner"></span><span v-else>{{ modalMode === 'create' ? '创建' : '保存' }}</span>
           </button>
         </div>
@@ -174,10 +196,7 @@ async function handleDelete(id: number, name: string) {
 .btn-add:hover { opacity: 0.9; }
 .btn-add__icon { font-size: 16px; line-height: 1; }
 .toolbar { display: flex; gap: 12px; align-items: center; }
-.search-box { display: flex; align-items: center; gap: 8px; width: 320px; padding: 10px 16px; border-radius: var(--input-radius,12px); background: var(--bg-primary,#FFF); border: 1.5px solid var(--border,#E0E4EE); }
-.search-icon { font-size: 14px; color: var(--text-muted,#8A93A6); }
-.search-input { flex: 1; background: transparent; border: none; outline: none; font-family: var(--font-sans,Inter); font-size: 13px; color: var(--text-primary,#1A1F36); }
-.search-input::placeholder { color: var(--text-muted,#8A93A6); }
+.pub-search-wrap { width: 360px; max-width: 100%; }
 .table { background: linear-gradient(180deg, var(--card-bg-top, #E2E5EC) 0%, var(--card-bg-bottom, #EDEFF5) 100%); border-radius: var(--card-radius,16px); border: 1px solid var(--card-border, #F7FAFF); box-shadow: none; display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
 .table-head { display: flex; padding: 14px 20px; background: var(--bg-secondary,#F3F5FA); align-items: center; }
 .th { font-family: var(--font-sans,Inter); font-size: 12px; font-weight: 600; color: var(--text-muted,#8A93A6); flex-shrink: 0; }

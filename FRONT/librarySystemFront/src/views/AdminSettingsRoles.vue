@@ -47,10 +47,33 @@ async function handleDelete(id: number) {
   try { await deleteRole(id); loadRoles() } catch { alert('删除失败') }
 }
 
+/** 递归收集一个菜单节点及其全部子孙的 id */
+function collectIds(node: any): number[] {
+  let ids = [node.id]
+  for (const c of node.children || []) ids = ids.concat(collectIds(c))
+  return ids
+}
+
+/** 从全部菜单树中按 id 找到节点 */
+function findNode(items: any[], id: number): any | null {
+  for (const m of items) {
+    if (m.id === id) return m
+    const found = findNode(m.children || [], id)
+    if (found) return found
+  }
+  return null
+}
+
+/** 级联勾选：勾选/取消父级时同步其全部子孙，保证模块级"取消勾选"能清空整棵子树 */
 function toggleMenu(mid: number) {
-  const idx = form.value.menuIds.indexOf(mid)
-  if (idx >= 0) form.value.menuIds.splice(idx, 1)
-  else form.value.menuIds.push(mid)
+  const node = findNode(menus.value, mid)
+  const ids = node ? collectIds(node) : [mid]
+  const allChecked = ids.every((id) => form.value.menuIds.includes(id))
+  if (allChecked) {
+    form.value.menuIds = form.value.menuIds.filter((id) => !ids.includes(id))
+  } else {
+    form.value.menuIds = Array.from(new Set([...form.value.menuIds, ...ids]))
+  }
 }
 
 function getAllMenuIds(items: any[]): number[] {
@@ -68,7 +91,7 @@ onMounted(() => { loadRoles(); loadMenus() })
 <template>
   <div class="settings-page">
     <main class="main">
-      <header class="header"><div class="header-left"><button class="btn-back" @click="goBack">←</button></div><button class="btn-primary" @click="openCreate">+ 创建角色</button></header>
+      <header class="header"><div class="header-left"><button class="btn-back" @click="goBack">←</button></div><button v-perm="'system:role:create'" class="btn-primary" @click="openCreate">+ 创建角色</button></header>
       <div class="table">
         <div class="table-head"><span class="th" style="width:80px">ID</span><span class="th" style="width:150px">名称</span><span class="th" style="width:180px">编码</span><span class="th" style="width:220px">描述</span><span class="th" style="width:60px">排序</span><span class="th-spacer"></span><span class="th th--right" style="width:120px">操作</span></div>
         <div v-if="loading" class="table-empty">加载中...</div>
@@ -81,8 +104,8 @@ onMounted(() => { loadRoles(); loadMenus() })
           <span class="td td--secondary" style="width:60px">{{ r.sort }}</span>
           <div class="td-spacer"></div>
           <div class="td td--actions" style="width:120px">
-            <button class="btn-sm btn-sm--edit" @click="openEdit(r)">编辑</button>
-            <button class="btn-sm btn-sm--del" @click="handleDelete(r.id)" v-if="r.code !== 'ROLE_ADMIN'">删除</button>
+            <button v-perm="'system:role:edit'" class="btn-sm btn-sm--edit" @click="openEdit(r)">编辑</button>
+            <button v-perm="'system:role:delete'" class="btn-sm btn-sm--del" @click="handleDelete(r.id)" v-if="r.code !== 'ROLE_ADMIN'">删除</button>
           </div>
         </div>
       </div>
@@ -101,14 +124,14 @@ onMounted(() => { loadRoles(); loadMenus() })
           <div class="field"><label class="field-label">权限 <span style="font-size:11px;color:var(--text-muted,#8A93A6);font-weight:400">（选择菜单和按钮）</span></label>
             <div class="permission-actions"><button class="btn-link" @click="selectAll">全选</button><button class="btn-link" @click="deselectAll">取消全选</button></div>
             <div class="menu-tree">
-              <div v-for="m in menus" :key="m.id" class="menu-node">
-                <label class="menu-checkbox"><input type="checkbox" :checked="form.menuIds.includes(m.id)" @change="toggleMenu(m.id)" /><span :style="{fontWeight:600}">{{ m.name }}</span><span v-if="m.permission" class="menu-perm">{{ m.permission }}</span></label>
-                <div v-if="m.children" class="menu-children">
-                  <div v-for="c in m.children" :key="c.id" class="menu-node menu-node--child">
-                    <label class="menu-checkbox"><input type="checkbox" :checked="form.menuIds.includes(c.id)" @change="toggleMenu(c.id)" /><span>{{ c.name }}</span><span v-if="c.permission" class="menu-perm">{{ c.permission }}</span></label>
-                    <div v-if="c.children" class="menu-children">
-                      <div v-for="b in c.children" :key="b.id" class="menu-node menu-node--btn">
-                        <label class="menu-checkbox"><input type="checkbox" :checked="form.menuIds.includes(b.id)" @change="toggleMenu(b.id)" /><span class="menu-btn-name">{{ b.name }}</span><span v-if="b.permission" class="menu-perm">{{ b.permission }}</span></label>
+              <div v-for="m in menus" :key="m.id" class="menu-node menu-node--root">
+                <label class="menu-checkbox menu-checkbox--group"><input type="checkbox" :checked="form.menuIds.includes(m.id)" @change="toggleMenu(m.id)" /><span class="menu-checkbox__name">{{ m.name }}</span><span v-if="m.permission" class="menu-checkbox__perm">{{ m.permission }}</span></label>
+                <div v-if="m.children && m.children.length" class="menu-children">
+                  <div v-for="c in m.children" :key="c.id" class="menu-node">
+                    <label class="menu-checkbox"><input type="checkbox" :checked="form.menuIds.includes(c.id)" @change="toggleMenu(c.id)" /><span class="menu-checkbox__name menu-checkbox__name--l1">{{ c.name }}</span><span v-if="c.permission" class="menu-checkbox__perm">{{ c.permission }}</span></label>
+                    <div v-if="c.children && c.children.length" class="menu-children">
+                      <div v-for="b in c.children" :key="b.id" class="menu-node">
+                        <label class="menu-checkbox"><input type="checkbox" :checked="form.menuIds.includes(b.id)" @change="toggleMenu(b.id)" /><span class="menu-checkbox__name menu-checkbox__name--l2">{{ b.name }}</span><span v-if="b.permission" class="menu-checkbox__perm">{{ b.permission }}</span></label>
                       </div>
                     </div>
                   </div>
@@ -117,7 +140,7 @@ onMounted(() => { loadRoles(); loadMenus() })
             </div>
           </div>
         </div>
-        <div class="modal__footer"><button class="btn-cancel" @click="showModal = false">取消</button><button class="btn-primary" :disabled="saving" @click="submitForm"><span v-if="saving" class="spinner"></span><span v-else>保存</span></button></div>
+        <div class="modal__footer"><button class="btn-cancel" @click="showModal = false">取消</button><button v-perm="['system:role:create','system:role:edit']" class="btn-primary" :disabled="saving" @click="submitForm"><span v-if="saving" class="spinner"></span><span v-else>保存</span></button></div>
       </div>
     </div>
   </div>
@@ -172,35 +195,41 @@ onMounted(() => { loadRoles(); loadMenus() })
 .btn-link { background: none; border: none; cursor: pointer; font-family: var(--font-sans,Inter); font-size: 12px; color: var(--accent,#6366F1); padding: 0; }
 .btn-link:hover { text-decoration: underline; }
 .menu-tree {
-  max-height: 340px;
+  max-height: 380px;
   overflow-y: auto;
-  padding: 4px 0;
+  padding: 6px;
   background: var(--bg-secondary,#F3F5FA);
-  border-radius: 10px;
+  border: 1px solid var(--border,#E0E4EE);
+  border-radius: 12px;
 }
 .menu-node { display: flex; flex-direction: column; }
-.menu-node--child { padding-left: 32px; }
-.menu-node--btn { padding-left: 64px; }
+.menu-node--root { border-bottom: 1px solid var(--border,#E0E4EE); margin-bottom: 4px; padding-bottom: 2px; }
+.menu-node--root:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
 .menu-checkbox {
-  display: flex;
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) 150px;
   align-items: center;
-  gap: 8px;
-  padding: 7px 12px;
+  column-gap: 10px;
+  padding: 7px 10px;
   font-size: 13px;
   color: var(--text-secondary,#5A6478);
   cursor: pointer;
+  border-radius: 8px;
   transition: background 0.1s;
-  white-space: nowrap;
-  width: 100%;
 }
 .menu-checkbox:hover { background: var(--accent-light,#E0E7FF); }
-.menu-checkbox input[type="checkbox"] { accent-color: var(--accent,#6366F1); }
-.menu-perm {
+.menu-checkbox input[type="checkbox"] { accent-color: var(--accent,#6366F1); width: 14px; height: 14px; margin: 0; }
+.menu-checkbox__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-checkbox__name--l1 { padding-left: 24px; }
+.menu-checkbox__name--l2 { padding-left: 48px; }
+.menu-checkbox__perm {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-family: var(--font-mono,'Geist Mono',monospace);
   font-size: 10px;
   color: var(--text-muted,#8A93A6);
-  margin-left: 12px;
 }
-.menu-btn-name { color: var(--text-muted,#8A93A6); }
+.menu-checkbox--group { font-weight: 600; color: var(--text-primary,#1A1F36); }
 .spinner { width: 16px; height: 16px; border: 2px solid var(--text-inverse,#FFF); border-top-color: transparent; border-radius: 50%; animation: spin 0.6s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }</style>

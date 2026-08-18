@@ -105,7 +105,7 @@ function statusLabel(status: string): string {
           <span class="td td--muted" style="width:120px">{{ r.pickLocationName || '—' }}</span>
           <div class="td-spacer"></div>
           <div class="td td--actions" style="width:120px">
-            <button v-if="r.status === 'ready'" class="btn-pickup" @click="handlePickup(r.id)">取书确认</button>
+            <button v-perm="'reservation:pickup'" v-if="r.status === 'ready'" class="btn-pickup" @click="handlePickup(r.id)">取书确认</button>
           </div>
         </div>
       </div>

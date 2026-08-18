@@ -9,6 +9,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import java.util.Collection;
 import java.util.List;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Getter
 public class UserDetailsImpl implements UserDetails {
@@ -20,12 +21,13 @@ public class UserDetailsImpl implements UserDetails {
     private final Collection<? extends GrantedAuthority> authorities;
     private final boolean enabled;
 
-    public UserDetailsImpl(SysUser user, List<String> roleCodes) {
+    public UserDetailsImpl(SysUser user, List<String> roleCodes, List<String> permissions) {
         this.id = user.getId();
         this.username = user.getUsername();
         this.password = user.getPassword();
         this.realName = user.getRealName();
-        this.authorities = roleCodes.stream()
+        this.authorities = Stream.concat(roleCodes.stream(), permissions.stream())
+                .distinct()
                 .map(SimpleGrantedAuthority::new)
                 .collect(Collectors.toList());
         this.enabled = user.getStatus() == 1;

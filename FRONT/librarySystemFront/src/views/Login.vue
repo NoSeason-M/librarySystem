@@ -119,6 +119,8 @@ async function handleLogin() {
     localStorage.setItem('username', data.username)
     localStorage.setItem('realName', data.realName)
     localStorage.setItem('roles', JSON.stringify(data.roles))
+    localStorage.setItem('permissions', JSON.stringify(data.permissions || []))
+    localStorage.setItem('menus', JSON.stringify(data.menus || []))
 
     loginFailedCount.value = 0
     // Redirect based on role

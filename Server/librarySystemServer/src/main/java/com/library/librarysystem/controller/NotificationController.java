@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.library.librarysystem.common.Result;
+import com.library.librarysystem.common.annotation.OperationLog;
 import com.library.librarysystem.entity.Notification;
 import com.library.librarysystem.entity.Reader;
 import com.library.librarysystem.mapper.NotificationMapper;
@@ -84,6 +85,7 @@ public class NotificationController {
     /**
      * 11.2 标记已读
      */
+    @OperationLog(module = "notification", operation = "标记通知已读")
     @PutMapping("/{id}/read")
     public Result<Void> markRead(@PathVariable Long id) {
         Notification notif = notificationMapper.selectById(id);
@@ -98,6 +100,7 @@ public class NotificationController {
     /**
      * 11.2 全部标记已读
      */
+    @OperationLog(module = "notification", operation = "全部标记已读")
     @PutMapping("/read-all")
     public Result<Void> markAllRead(@AuthenticationPrincipal UserDetailsImpl user) {
         Reader reader = readerMapper.selectOne(
@@ -119,6 +122,7 @@ public class NotificationController {
     /**
      * 11.3 删除通知
      */
+    @OperationLog(module = "notification", operation = "删除通知")
     @DeleteMapping("/{id}")
     public Result<Void> delete(@PathVariable Long id) {
         notificationMapper.deleteById(id);
@@ -128,6 +132,7 @@ public class NotificationController {
     /**
      * 11.3 批量删除
      */
+    @OperationLog(module = "notification", operation = "批量删除通知")
     @DeleteMapping
     public Result<Void> batchDelete(@RequestBody Map<String, Object> req) {
         List<Integer> ids = (List<Integer>) req.get("ids");
