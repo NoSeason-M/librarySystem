@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { selectedNotif, closeNotifDetail } from '../lib/notifDetail'
 import { activePopup } from '../lib/popupCoordinator'
+import AppIcon from './AppIcon.vue'
 
 const router = useRouter()
 
@@ -33,7 +34,7 @@ function goToRelated() {
   <div v-if="visible" class="modal-overlay" @click.self="close">
     <div v-if="selectedNotif" class="modal">
       <div class="modal__header">
-        <span class="modal__badge">🔔 通知详情</span>
+        <span class="modal__badge"><AppIcon name="note" :size="15" /> 通知详情</span>
         <button class="modal__close" @click="close" aria-label="关闭">✕</button>
       </div>
       <div class="modal__body">
@@ -80,6 +81,7 @@ function goToRelated() {
   background: var(--accent-light,#E0E7FF);
   border: 1px solid rgba(99,102,241,0.2);
   padding: 4px 10px; border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 6px;
 }
 .modal__close {
   width: 32px; height: 32px; border-radius: 8px;

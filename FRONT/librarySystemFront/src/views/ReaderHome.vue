@@ -342,6 +342,13 @@ function goToSearchByFilter(filter: string) {
   background: var(--bg-page, #E4E7F0);
   height: 68px;
   flex-shrink: 0;
+  /* 顶栏下移留白；滚动时固定在顶部不被内容覆盖 */
+  margin-top: 12px;
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  /* 与页面同色的色带盖住下移产生的缝隙，内容不会从顶栏上方露出来 */
+  box-shadow: 0 -12px 0 0 var(--bg-page);
 }
 
 .nav__logo {

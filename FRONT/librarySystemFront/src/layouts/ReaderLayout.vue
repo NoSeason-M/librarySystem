@@ -5,6 +5,7 @@ import { getMyProfile } from '../api/readers'
 import AppLogo from '../components/AppLogo.vue'
 import { getNotifications, markNotifRead, markAllNotifRead } from '../api/notifications'
 import UserMenu from '../components/UserMenu.vue'
+import AppIcon from '../components/AppIcon.vue'
 import type { NotifItem } from '../api/notifications'
 
 const router = useRouter()
@@ -20,7 +21,9 @@ const unreadCount = ref(0)
 const recentNotifs = ref<NotifItem[]>([])
 const notifLoading = ref(false)
 
-const sidebarLinks = [
+interface SidebarLink { icon?: string; svg?: 'note' | 'setting'; label: string; route: string }
+
+const sidebarLinks: SidebarLink[] = [
   { icon: '📖', label: '当前借阅', route: '/reader' },
   { icon: '⏱', label: '借阅历史', route: '/reader/history' },
   { icon: '📌', label: '我的预约', route: '/reader/reservations' },
@@ -156,7 +159,7 @@ onUnmounted(() => {
         <!-- Bell Icon -->
         <div class="notif-bell-area" @click.stop>
           <div class="bell-wrap" @click="toggleNotifDropdown">
-            <span class="bell-icon">🔔</span>
+            <AppIcon name="note" :size="22" />
             <span v-if="unreadCount > 0" class="bell-badge">{{ unreadCount > 99 ? '99+' : unreadCount }}</span>
           </div>
 
@@ -164,7 +167,7 @@ onUnmounted(() => {
           <transition name="fade">
             <div v-if="notifDropdownOpen" class="notif-dropdown">
               <div class="notif-dropdown__header">
-                <span class="notif-dropdown__title">🔔 通知</span>
+                <span class="notif-dropdown__title"><AppIcon name="note" :size="15" /> 通知</span>
                 <span v-if="unreadCount > 0" class="notif-dropdown__markall" @click="handleMarkAllRead">全部已读</span>
               </div>
               <div class="notif-dropdown__divider"></div>
@@ -210,7 +213,10 @@ onUnmounted(() => {
           <div v-for="item in sidebarLinks" :key="item.label"
             :class="['quick-link', { 'quick-link--active': isActive(item) }]"
             @click="router.push(item.route)">
-            <span class="quick-link__icon">{{ item.icon }}</span>
+            <span class="quick-link__icon">
+              <AppIcon v-if="item.svg" :name="item.svg" :size="16" />
+              <template v-else>{{ item.icon }}</template>
+            </span>
             <span class="quick-link__label">{{ item.label }}</span>
           </div>
         </div>
@@ -225,27 +231,26 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.reader-layout { width: 100%; min-height: 100vh; display: flex; flex-direction: column; background: var(--bg-page, #E4E7F0); }
+.reader-layout { width: 100%; height: 100vh; overflow: hidden; display: flex; flex-direction: column; background: var(--bg-page, #E4E7F0); }
 
-.nav { display: flex; align-items: center; gap: 32px; padding: 16px 40px; background: var(--bg-page, #E4E7F0); height: 68px; flex-shrink: 0; }
+.nav { display: flex; align-items: center; gap: 32px; padding: 16px 40px; background: var(--bg-page, #E4E7F0); height: 68px; flex-shrink: 0; margin-top: 12px; }
 .nav__logo { font-family: var(--font-sans, Inter); font-size: 20px; font-weight: 700; color: var(--text-primary, #1A1F36); cursor: pointer; }
 .nav__links { display: flex; gap: 24px; flex: 1; }
 .nav__link { font-family: var(--font-sans, Inter); font-size: 14px; color: var(--text-secondary, #5A6478); cursor: pointer; transition: color 0.15s; }
 .nav__link:hover, .nav__link--active { color: var(--accent, #6366F1); font-weight: 600; }
 .nav__user { display: flex; align-items: center; gap: 10px; position: relative; }
-.nav__username { font-family: var(--font-sans, Inter); font-size: 13px; font-weight: 500; color: var(--text-secondary, #5A6478); }
+.nav__username { font-family: var(--font-sans, Inter); font-size: 13px; font-weight: 500; color: #333A4C; }
 
 /* ===== Notification Bell ===== */
 .notif-bell-area { position: relative; }
 .bell-wrap { position: relative; cursor: pointer; padding: 6px; border-radius: 10px; transition: background 0.15s; display: flex; align-items: center; }
 .bell-wrap:hover { background: var(--bg-secondary, #F3F5FA); }
-.bell-icon { font-size: 18px; line-height: 1; }
 .bell-badge { position: absolute; top: 0; right: -4px; min-width: 16px; height: 16px; border-radius: 999px; background: var(--danger, #F87171); color: var(--text-inverse, #FFF); font-family: var(--font-sans, Inter); font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; padding: 0 4px; line-height: 1; }
 
 /* Dropdown */
 .notif-dropdown { position: absolute; top: calc(100% + 8px); right: 0; width: 380px; background: var(--bg-primary, #FFF); border-radius: var(--card-radius, 18px); box-shadow: var(--shadow-pop, 0 8px 24px rgba(31,38,66,0.12)); z-index: 1000; display: flex; flex-direction: column; max-height: 480px; overflow-y: auto; }
 .notif-dropdown__header { display: flex; justify-content: space-between; align-items: center; padding: 16px 16px 12px; }
-.notif-dropdown__title { font-family: var(--font-sans, Inter); font-size: 16px; font-weight: 600; color: var(--text-primary, #1A1F36); }
+.notif-dropdown__title { font-family: var(--font-sans, Inter); font-size: 16px; font-weight: 600; color: var(--text-primary, #1A1F36); display: inline-flex; align-items: center; gap: 6px; }
 .notif-dropdown__markall { font-family: var(--font-sans, Inter); font-size: 12px; font-weight: 500; color: var(--accent, #6366F1); cursor: pointer; }
 .notif-dropdown__markall:hover { opacity: 0.8; }
 .notif-dropdown__divider { height: 1px; background: var(--border, #E0E4EE); margin: 0; }

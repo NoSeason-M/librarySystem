@@ -3,6 +3,8 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import AppLogo from '../components/AppLogo.vue'
 import NotifBell from '../components/NotifBell.vue'
+import AppIcon from '../components/AppIcon.vue'
+import type { IconName } from '../components/AppIcon.vue'
 import { doLogout } from '../api/auth'
 import { hasMenu } from '../directives/permission'
 
@@ -43,18 +45,18 @@ onUnmounted(() => document.removeEventListener('click', handleClickOutside))
  * 工作台=1 流通管理=2 图书管理=3 读者管理=4 统计分析=5 系统管理=6 推荐管理=8 罚款管理=13
  */
 interface NavItem {
-  icon: string; label: string; route?: string; menuId?: number
+  icon: string; svg?: IconName; label: string; route?: string; menuId?: number
 }
 
 const allNavItems: NavItem[] = [
-  { icon: '📊', label: '工作台', route: '/admin', menuId: 1 },
-  { icon: '📖', label: '借还管理', route: '/admin/borrow-return', menuId: 2 },
-  { icon: '📚', label: '图书管理', route: '/admin/books', menuId: 3 },
-  { icon: '⭐', label: '推荐管理', route: '/admin/recommendations', menuId: 8 },
-  { icon: '👥', label: '读者管理', route: '/admin/readers', menuId: 4 },
-  { icon: '📈', label: '统计分析', route: '/admin/statistics', menuId: 5 },
-  { icon: '💰', label: '罚款管理', route: '/admin/fines', menuId: 13 },
-  { icon: '⚙️', label: '系统设置', route: '/admin/settings', menuId: 6 },
+  { icon: '📊', svg: '工作台', label: '工作台', route: '/admin', menuId: 1 },
+  { icon: '📖', svg: '借还', label: '借还管理', route: '/admin/borrow-return', menuId: 2 },
+  { icon: '📚', svg: '图书', label: '图书管理', route: '/admin/books', menuId: 3 },
+  { icon: '⭐', svg: '推荐', label: '推荐管理', route: '/admin/recommendations', menuId: 8 },
+  { icon: '👥', svg: '读者', label: '读者管理', route: '/admin/readers', menuId: 4 },
+  { icon: '📈', svg: '统计', label: '统计分析', route: '/admin/statistics', menuId: 5 },
+  { icon: '💰', svg: '罚款', label: '罚款管理', route: '/admin/fines', menuId: 13 },
+  { icon: '⚙️', svg: 'setting', label: '系统设置', route: '/admin/settings', menuId: 6 },
 ]
 
 const adminNav = computed(() => allNavItems.filter(item => hasMenu(item.menuId)))
@@ -112,7 +114,10 @@ const pageTitle = computed(() => {
           :class="['sidebar__item', { 'sidebar__item--active': isActive(item) }]"
           @click="navigateTo(item)"
         >
-          <span class="sidebar__item-icon">{{ item.icon }}</span>
+          <span class="sidebar__item-icon">
+            <AppIcon v-if="item.svg" :name="item.svg" :size="18" />
+            <template v-else>{{ item.icon }}</template>
+          </span>
           <span>{{ item.label }}</span>
         </div>
       </nav>
@@ -124,12 +129,12 @@ const pageTitle = computed(() => {
         <h1 class="topbar__title">{{ pageTitle }}</h1>
         <div class="topbar__actions">
           <NotifBell />
-          <button v-if="hasMenu(6)" class="topbar__icon" title="系统设置" @click="router.push('/admin/settings')">⚙️</button>
+          <button v-if="hasMenu(6)" class="topbar__icon" title="系统设置" @click="router.push('/admin/settings')"><AppIcon name="setting" :size="19" /></button>
           <div class="user-menu" @click.stop="toggleUserMenu">
             <div class="topbar__avatar">{{ userInitials }}</div>
             <transition name="fade">
               <div v-if="showUserMenu" class="user-menu__dropdown">
-                <div v-if="hasMenu(6)" class="user-menu__item" @click="router.push('/admin/settings')">⚙️ 系统设置</div>
+                <div v-if="hasMenu(6)" class="user-menu__item" @click="router.push('/admin/settings')"><AppIcon name="setting" :size="16" /> 系统设置</div>
                 <div class="user-menu__divider"></div>
                 <div class="user-menu__item user-menu__item--danger" @click="handleLogout">⏻ 退出登录</div>
               </div>
@@ -169,6 +174,9 @@ const pageTitle = computed(() => {
 .topbar__actions { display: flex; align-items: center; gap: 10px; }
 .topbar__icon { width: 38px; height: 38px; border-radius: 12px; border: none; background: transparent; font-size: 17px; color: var(--text-secondary, #5A6478); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: background 0.15s; }
 .topbar__icon:hover { background: var(--bg-secondary, #F3F5FA); }
+/* 设置齿轮加深（侧边栏激活态保持白色） */
+.topbar__icon .app-icon { color: #333A4C; }
+.sidebar__item:not(.sidebar__item--active) .app-icon { color: #333A4C; }
 .topbar__avatar { width: 38px; height: 38px; border-radius: 999px; background: var(--accent-light, #E0E7FF); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; color: var(--accent, #6366F1); flex-shrink: 0; cursor: pointer; }
 
 /* User menu (topbar dropdown) */

@@ -3,6 +3,7 @@ import { ref, onMounted, onUnmounted, computed } from 'vue'
 import { getNotifications, markNotifRead, markAllNotifRead, getUnreadCount, deleteNotif } from '../api/notifications'
 import type { NotifItem } from '../api/notifications'
 import { openNotifDetail } from '../lib/notifDetail'
+import AppIcon from './AppIcon.vue'
 
 const unreadCount = ref(0)
 const recentNotifs = ref<NotifItem[]>([])
@@ -153,14 +154,14 @@ function notifIcon(type: string): string {
 <template>
   <div class="notif-bell-area">
     <div class="bell-wrap" @click="toggleDropdown">
-      <span class="bell-icon">🔔</span>
+      <AppIcon name="note" :size="22" />
       <span v-if="unreadCount > 0" class="bell-badge">{{ unreadCount > 99 ? '99+' : unreadCount }}</span>
     </div>
 
     <transition name="fade">
       <div v-if="dropdownOpen" class="notif-dropdown">
         <div class="notif-dropdown__header">
-          <span class="notif-dropdown__title">🔔 通知</span>
+          <span class="notif-dropdown__title"><AppIcon name="note" :size="15" /> 通知</span>
           <span v-if="unreadCount > 0" class="notif-dropdown__markall" @click="handleMarkAllRead">全部已读</span>
         </div>
         <div class="notif-dropdown__divider"></div>
@@ -245,12 +246,11 @@ function notifIcon(type: string): string {
 .notif-bell-area { position: relative; }
 .bell-wrap { position: relative; cursor: pointer; padding: 6px; border-radius: 8px; transition: background 0.15s; display: flex; align-items: center; }
 .bell-wrap:hover { background: var(--bg-secondary,#F3F5FA); }
-.bell-icon { font-size: 18px; line-height: 1; }
 .bell-badge { position: absolute; top: 0; right: -4px; min-width: 16px; height: 16px; border-radius: 999px; background: var(--danger,#F87171); color: var(--text-inverse,#FFF); font-family: var(--font-sans,Inter); font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; padding: 0 4px; line-height: 1; }
 
 .notif-dropdown { position: absolute; top: calc(100% + 8px); right: 0; width: 380px; background: var(--bg-primary,#FFF); border-radius: var(--card-radius,16px); box-shadow: var(--shadow-pop); z-index: 1000; display: flex; flex-direction: column; max-height: 480px; overflow-y: auto; }
 .notif-dropdown__header { display: flex; justify-content: space-between; align-items: center; padding: 16px 16px 12px; }
-.notif-dropdown__title { font-family: var(--font-sans,Inter); font-size: 16px; font-weight: 600; color: var(--text-primary,#1A1F36); }
+.notif-dropdown__title { font-family: var(--font-sans,Inter); font-size: 16px; font-weight: 600; color: var(--text-primary,#1A1F36); display: inline-flex; align-items: center; gap: 6px; }
 .notif-dropdown__markall { font-family: var(--font-sans,Inter); font-size: 12px; font-weight: 500; color: var(--accent,#6366F1); cursor: pointer; }
 .notif-dropdown__markall:hover { opacity: 0.8; }
 .notif-dropdown__divider { height: 1px; background: var(--border,#E0E4EE); margin: 0; }

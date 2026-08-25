@@ -4,8 +4,17 @@ import { useRouter } from 'vue-router'
 import { getCurrentBorrowing, getBorrowSummary } from '../api/borrow'
 import NotifBell from '../components/NotifBell.vue'
 import AppLogo from '../components/AppLogo.vue'
+import AppIcon from '../components/AppIcon.vue'
 
 const router = useRouter()
+
+interface QuickLink { i?: string; svg?: 'note' | 'setting'; l: string }
+
+const quickLinks: QuickLink[] = [
+  { i: '📖', l: '当前借阅' }, { i: '⏱', l: '借阅历史' },
+  { i: '📌', l: '我的预约' }, { i: '⭐', l: '我的收藏' },
+  { i: '💰', l: '我的罚款' }, { svg: 'setting', l: '设置' },
+]
 
 const realName = ref(localStorage.getItem('realName') || '读者')
 const readerInfo = reactive({
@@ -102,12 +111,9 @@ function goToBookDetail(bookInfoId: number) {
 
           <!-- Quick Links -->
           <div class="quick-links">
-            <div v-for="link in [
-              { i:'📖', l:'当前借阅' }, { i:'⏱', l:'借阅历史' },
-              { i:'📌', l:'我的预约' }, { i:'⭐', l:'我的收藏' },
-              { i:'💰', l:'我的罚款' }, { i:'⚙️', l:'设置' }
-            ]" :key="link.l" class="quick-link" @click="link.l === '设置' && goToSettings()">
-              <span>{{ link.i }}</span>
+            <div v-for="link in quickLinks" :key="link.l" class="quick-link" @click="link.l === '设置' && goToSettings()">
+              <AppIcon v-if="link.svg" :name="link.svg" :size="16" />
+              <span v-else>{{ link.i }}</span>
               <span>{{ link.l }}</span>
             </div>
           </div>

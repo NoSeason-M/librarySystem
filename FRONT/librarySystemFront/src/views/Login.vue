@@ -6,7 +6,9 @@ import { loginApi, getCaptchaApi } from '../api/auth'
 import AppLogo from '../components/AppLogo.vue'
 import AnimatedCharacters from '../components/AnimatedCharacters.vue'
 import ContactModal from '../components/ContactModal.vue'
+import BrandEntrance from '../components/BrandEntrance.vue'
 import { initAnimatedCharacters, type AnimatedCharacters as CharAnim } from '../lib/animatedCharacters'
+import { shouldPlayBrandEntrance } from '../lib/brandEntrance'
 
 const router = useRouter()
 
@@ -34,6 +36,13 @@ const newPassword = ref('')
 
 // Contact modal
 const showContact = ref(false)
+
+// 品牌入场动画：仅当本页会话首次路由就是登录页时播放一次
+// 刷新可播（模块重新求值）；注册页返回 / 退出登录不播（模块状态在 SPA 跳转中保留）
+const showEntrance = ref(shouldPlayBrandEntrance())
+function handleEntranceDone() {
+  showEntrance.value = false
+}
 
 // ---------- 动画角色引擎 ----------
 const pageRoot = ref<HTMLElement | null>(null)
@@ -166,6 +175,13 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="login-page" ref="pageRoot">
+    <!-- 品牌入场动画：全屏覆盖，播完淡出 -->
+    <transition name="brand-fade">
+      <BrandEntrance v-if="showEntrance" @done="handleEntranceDone" />
+    </transition>
+
+    <!-- 左右面板的外框卡片（带阴影） -->
+    <div class="page-shell">
     <!-- Left Panel -->
     <div class="left-panel">
       <div class="logo">
@@ -269,6 +285,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </div>
+    </div>
 
     <!-- Forgot Password Modal -->
     <div v-if="showForgotModal" class="modal-overlay" @click.self="closeForgotModal">
@@ -311,10 +328,19 @@ onBeforeUnmount(() => {
 /* ============ LOGIN PAGE ============ */
 .login-page {
   display: grid;
-  grid-template-columns: 1fr 1fr;
   height: 100vh;
+  padding: 20px;
   font-family: var(--font-sans, Inter, -apple-system, BlinkMacSystemFont, sans-serif);
-  background: #1a1a2e;
+  background: #ffffff;
+}
+
+/* ===== 左右面板外框卡片（柔和阴影） ===== */
+.page-shell {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(26, 26, 46, 0.08), 0 10px 34px rgba(26, 26, 46, 0.13);
 }
 
 /* ===== Left Panel ===== */
@@ -326,6 +352,7 @@ onBeforeUnmount(() => {
   background: #E9E9E9;
   padding: 40px 48px;
   overflow: hidden;
+  border-radius: 20px 0 0 20px;
 }
 
 .left-panel .logo {
@@ -376,6 +403,8 @@ onBeforeUnmount(() => {
   justify-content: center;
   background: #fff;
   padding: 40px;
+  overflow: hidden;
+  border-radius: 0 20px 20px 0;
 }
 
 .form-container {
@@ -633,6 +662,10 @@ onBeforeUnmount(() => {
 
 .signup-link a:hover { text-decoration: underline; }
 
+/* 品牌入场动画：覆盖层淡出 */
+.brand-fade-leave-active { transition: opacity 0.6s ease, transform 0.6s ease; }
+.brand-fade-leave-to { opacity: 0; transform: scale(1.05); }
+
 /* ===== Forgot Password Modal ===== */
 .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 24px; }
 .modal { width: 100%; max-width: 420px; background: var(--bg-primary,#FFF); border-radius: var(--card-radius,16px); display: flex; flex-direction: column; }
@@ -689,7 +722,7 @@ form { animation: fadeUp 0.7s cubic-bezier(0.22, 0.7, 0.25, 1) 0.5s both; }
 
 /* ===== Responsive ===== */
 @media (max-width: 900px) {
-  .login-page { grid-template-columns: 1fr; }
+  .page-shell { grid-template-columns: 1fr; }
   .left-panel { display: none; }
 }
 </style>

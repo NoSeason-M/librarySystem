@@ -1,3 +1,4 @@
+export { default as AppIcon } from './AppIcon.vue'
 export { default as AppBtn } from './AppBtn.vue'
 export { default as AppInput } from './AppInput.vue'
 export { default as AppBadge } from './AppBadge.vue'

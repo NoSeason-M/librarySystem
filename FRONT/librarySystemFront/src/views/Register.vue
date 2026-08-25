@@ -126,6 +126,8 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="register-page" ref="pageRoot">
+    <!-- 左右面板的外框卡片（带阴影） -->
+    <div class="page-shell">
     <!-- Left Panel -->
     <div class="left-panel">
       <div class="logo">
@@ -279,6 +281,7 @@ onBeforeUnmount(() => {
         </form>
       </div>
     </div>
+    </div>
 
     <!-- Contact Modal -->
     <ContactModal :visible="showContact" @close="showContact = false" />
@@ -289,10 +292,19 @@ onBeforeUnmount(() => {
 /* ============ REGISTER PAGE ============ */
 .register-page {
   display: grid;
-  grid-template-columns: 1fr 1fr;
   height: 100vh;
+  padding: 20px;
   font-family: var(--font-sans, Inter, -apple-system, BlinkMacSystemFont, sans-serif);
-  background: #1a1a2e;
+  background: #ffffff;
+}
+
+/* ===== 左右面板外框卡片（柔和阴影） ===== */
+.page-shell {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(26, 26, 46, 0.08), 0 10px 34px rgba(26, 26, 46, 0.13);
 }
 
 /* ===== Left Panel ===== */
@@ -304,6 +316,7 @@ onBeforeUnmount(() => {
   background: #E9E9E9;
   padding: 40px 48px;
   overflow: hidden;
+  border-radius: 20px 0 0 20px;
 }
 
 .left-panel .logo {
@@ -355,6 +368,7 @@ onBeforeUnmount(() => {
   background: #fff;
   padding: 40px;
   overflow-y: auto;
+  border-radius: 0 20px 20px 0;
 }
 
 .form-container {
@@ -659,7 +673,7 @@ form { animation: fadeUp 0.7s cubic-bezier(0.22, 0.7, 0.25, 1) 0.5s both; }
 
 /* ===== Responsive ===== */
 @media (max-width: 900px) {
-  .register-page { grid-template-columns: 1fr; }
+  .page-shell { grid-template-columns: 1fr; }
   .left-panel { display: none; }
   .right-panel { padding: 24px; }
   .row-2col { flex-direction: column; gap: 0; }

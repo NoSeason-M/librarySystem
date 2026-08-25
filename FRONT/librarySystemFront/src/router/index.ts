@@ -1,4 +1,5 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, START_LOCATION } from 'vue-router'
+import { noteFirstNav } from '../lib/brandEntrance'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -52,7 +53,10 @@ const router = createRouter({
   ],
 })
 
-router.beforeEach(async (to) => {
+router.beforeEach(async (to, from) => {
+  // 记录本页会话的首次路由：决定登录页品牌入场动画是否播放（整页刷新会重新求值，SPA 跳转保留）
+  if (from === START_LOCATION) noteFirstNav(to.path)
+
   const token = localStorage.getItem('accessToken')
   if (to.meta.requiresAuth && !token) return '/login'
 
