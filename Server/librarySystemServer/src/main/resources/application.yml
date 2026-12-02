@@ -85,10 +85,19 @@ app:
   upload-dir: ${user.dir}/uploads
   # ===== 数据库备份 =====
   backup-dir: ${user.dir}/backups
-  mysql-dump-path: D:/MySQL/MySQL Server 8.0/bin/mysqldump.exe
-  mysql-client-path: D:/MySQL/MySQL Server 8.0/bin/mysql.exe
+
+  #mysql-dump-path: D:/MySQL/MySQL Server 8.0/bin/mysqldump.exe
+
+  mysql-dump-path: usr/bin/msqldump     #wsl地址
+
+  #mysql-client-path: D:/MySQL/MySQL Server 8.0/bin/mysql.exe
+  
+  mysql-client-path: /usr/bin/mysql    #wsl里为usr/bin/mysql
   mysql-host: localhost
   mysql-port: 3306
   mysql-user: root
-  mysql-password: "123456"
+  #mysql-password: "123456"
+  
+  # wsl里密码为wsl123456
+  mysql-password: "wsl123456"
   mysql-db: library_system
