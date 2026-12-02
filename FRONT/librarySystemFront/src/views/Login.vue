@@ -331,7 +331,8 @@ onBeforeUnmount(() => {
   height: 100vh;
   padding: 20px;
   font-family: var(--font-sans, Inter, -apple-system, BlinkMacSystemFont, sans-serif);
-  background: #ffffff;
+  /* 背景渐变：取自卡片配色（左灰 #E9E9E9 → 右白 #FFFFFF），对角铺开 */
+  background: linear-gradient(135deg, #e9e9e9 0%, #ffffff 100%);
 }
 
 /* ===== 左右面板外框卡片（柔和阴影） ===== */
